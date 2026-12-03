@@ -150,6 +150,7 @@ import {
   ref,
   computed,
   watch,
+  onMounted,
 } from "vue";
 import { useRouter } from "vue-router";
 import InOutForm from "../components/Inventory/InOutForm.vue";
@@ -220,30 +221,43 @@ const selectedCategory = ref("");
 
 const personName = ref("");
 const todayDate = ref(new Date().toISOString().split("T")[0]);
-const visibleGenders = computed(() =>{
-  return selectedCategory.value !== "Dresses" ?["Male", "Female", "Child"]: ["Female"]}
-
-);
+const visibleGenders = ref<string[]>([]);
 
 const sizeOptions = ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL+"];
 
-const categories = [
-  { name: "Shirts", hasSize: true },
-  { name: "Pants", hasSize: true },
-  { name: "Jackets", hasSize: true },
-  { name: "Dresses", hasSizee: true},
-  { name: "Underwear", hasSize: true },
-  { name: "Shoes", hasSize: true },
-  { name: "Snack Packs", hasSize: false },
-  { name: "Hygiene Packs", hasSize: false },
-  { name: "Blankets", hasSize: false },
-  { name: "Other Items", hasSize: false },
-];
+type CategoryRecord = { id: number; catName: string; sizeType: string };
+const categoryRecords = ref<CategoryRecord[]>([]);
+const categories = computed(() => categoryRecords.value.map((c) => c.catName));
+
+async function loadCategories() {
+  try {
+    categoryRecords.value = await apiFetch<CategoryRecord[]>("/api/categories");
+  } catch (err) {
+    console.error("Error loading categories:", err);
+    categoryRecords.value = [];
+  }
+}
+
+async function loadGendersForCategory(catName: string) {
+  const record = categoryRecords.value.find((c) => c.catName === catName);
+  if (!record) return [];
+  try {
+    const genders = await apiFetch<{ id: number; gender_name: string }[]>(
+      `/api/categories/${record.id}/genders`,
+    );
+    return genders.map((g) => g.gender_name);
+  } catch (err) {
+    console.error("Error loading genders:", err);
+    return [];
+  }
+}
+
+onMounted(loadCategories);
 const isSimpleCategory = ref(false);
 const isOtherItems = ref(false);
 const items = ref<CheckoutItem[][]>([]);
 
-function selectCategory(catName:string){
+async function selectCategory(catName:string){
   selectedCategory.value = catName;
   items.value= [];
   if (!catName) {
@@ -251,6 +265,9 @@ function selectCategory(catName:string){
     isOtherItems.value = false;
     return;
   }
+  const genders = await loadGendersForCategory(catName);
+  if (selectedCategory.value !== catName) return;
+  visibleGenders.value = genders;
   fetchCategoryDetails(catName);
   if(simpleCategories.includes(selectedCategory.value)){
     items.value.push(
