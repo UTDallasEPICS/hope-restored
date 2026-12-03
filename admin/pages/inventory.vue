@@ -195,19 +195,35 @@ import {
   normalizeGenderSizes,
 } from "../composables/inventorySizes";
 
-const categories = [
-  "Shirts",
-  "Pants",
-  "Jackets",
-  "Dresses",
-  "Underwear",
-  "Shoes",
-  "Snack Packs",
-  "Hygiene Packs",
-  "Blankets",
-  "Other Items"
-];
-let visibleGenders = ["Male", "Female", "Child"];
+type CategoryRecord = { id: number; catName: string; sizeType: string };
+const categoryRecords = ref<CategoryRecord[]>([]);
+const categories = computed(() => categoryRecords.value.map((c) => c.catName));
+const visibleGenders = ref<string[]>([]);
+
+async function loadCategories() {
+  try {
+    categoryRecords.value = await apiFetch<CategoryRecord[]>("/api/categories");
+  } catch (err) {
+    console.error("Error loading categories:", err);
+    categoryRecords.value = [];
+  }
+}
+
+async function loadGendersForCategory(catName: string) {
+  const record = categoryRecords.value.find((c) => c.catName === catName);
+  if (!record) return [];
+  try {
+    const genders = await apiFetch<{ id: number; gender_name: string }[]>(
+      `/api/categories/${record.id}/genders`,
+    );
+    return genders.map((g) => g.gender_name);
+  } catch (err) {
+    console.error("Error loading genders:", err);
+    return [];
+  }
+}
+
+onMounted(loadCategories);
 const items= ref<{name: string, gender:string, hasSize: boolean, size:string, quantity:number, otherItemName: string}[][]>([]);
 
 
@@ -255,10 +271,13 @@ const formSizeOptions = computed(() =>
   isShoes.value ? shoeSizeOptions : sizeOptions,
 );
 
-function selectCategory(catName:string){
+async function selectCategory(catName:string){
   selectedCategory.value = catName;
   items.value= [];
-   fetchCategoryDetails(catName);
+  const genders = await loadGendersForCategory(catName);
+  if (selectedCategory.value !== catName) return;
+  visibleGenders.value = genders;
+  fetchCategoryDetails(catName);
   if(simpleCategories.includes(selectedCategory.value)){
     items.value.push(
       [{name:selectedCategory.value,
@@ -271,7 +290,7 @@ function selectCategory(catName:string){
     )
   }
   else if (selectedCategory.value == "Shoes"){
-    for(const gender of visibleGenders){
+    for(const gender of visibleGenders.value){
       items.value.push(
         shoeSizeOptions.map((size) => ({
           gender: gender,
@@ -296,13 +315,7 @@ function selectCategory(catName:string){
     )
   }
   else{
-    if(selectedCategory.value == "Dresses"){
-        visibleGenders = ["Female"]
-    }
-    else{
-      visibleGenders = ["Male", "Female", "Child"];
-    }
-    for(const gender of visibleGenders){  
+    for(const gender of visibleGenders.value){  
       items.value.push(
         sizeOptions.map((size) => ({
           gender: gender,
@@ -336,7 +349,7 @@ async function fetchCategoryDetails(category: string) {
     const fallbackGenders =
       category === "Other Items"
         ? []
-        : (visibleGenders || []).map((gender) => ({
+        : (visibleGenders.value || []).map((gender) => ({
             name: gender,
             info: getDefaultSizesForCategory(category).map((size) => ({
               size,
