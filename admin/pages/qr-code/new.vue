@@ -90,18 +90,18 @@
       aria-labelledby="confirm-create-title"
       aria-describedby="confirm-create-message"
     >
-      <div class="bg-white rounded-lg p-5 w-full max-w-md shadow-xl">
-        <h2 id="confirm-create-title" class="text-lg font-semibold text-gray-900">Confirm New Item Type</h2>
-        <p id="confirm-create-message" class="text-sm text-gray-700">
+      <div class="bg-white rounded-lg p-6 w-[calc(100%_-_2rem)] max-w-lg max-h-[calc(100dvh_-_2rem)] overflow-y-auto shadow-xl">
+        <h2 id="confirm-create-title" class="text-xl font-semibold text-gray-900">Confirm New Item Type</h2>
+        <p id="confirm-create-message" class="text-lg text-gray-700">
           Please confirm the following details are correct. QR codes will be created for every size and gender listed.
         </p>
-        <ul class="mt-2 pl-5 list-disc text-sm text-gray-700">
+        <ul class="mt-2 pl-5 list-disc text-lg text-gray-700 break-words">
           <li><strong>Item type:</strong> {{ category }}</li>
           <li><strong>Sizes:</strong> {{ presetLabel }}</li>
           <li><strong>Genders:</strong> {{ genders.length ? genders.join(", ") : "None" }}</li>
           <li><strong>QR codes to create:</strong> {{ codeCount }}</li>
         </ul>
-        <div class="mt-4 flex justify-end gap-2">
+        <div class="mt-4 flex flex-col sm:flex-row justify-end gap-3 [&>button]:min-h-12 [&>button]:text-lg">
           <button
             type="button"
             class="px-4 py-2 rounded-md bg-gray-300 text-gray-800 font-semibold hover:bg-gray-400"
