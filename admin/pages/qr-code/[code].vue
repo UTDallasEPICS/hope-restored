@@ -7,7 +7,7 @@
     </div>
 
     <form v-else class="bg-white rounded shadow p-6 max-w-md flex flex-col gap-4" @submit.prevent="confirmAddition">
-      <h1 class="text-xl font-semibold">Add to inventory</h1>
+      <h1 class="text-xl font-semibold">{{ isRemoval ? 'Remove from inventory' : 'Add to inventory' }}</h1>
 
       <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-lg">
         <dt class="font-medium">Item type</dt><dd>{{ item.category }}</dd>
@@ -25,7 +25,7 @@
         :disabled="submitting"
         class="bg-blue-600 text-white rounded px-4 py-2 disabled:opacity-50"
       >
-        {{ submitting ? "Adding..." : "Add" }}
+        {{ submitting ? "Saving..." : (isRemoval ? "Remove" : "Add") }}
       </button>
     </form>
 
@@ -40,7 +40,7 @@
       <div class="bg-white rounded-lg p-5 w-full max-w-xs mx-2 md:max-w-md shadow-xl">
         <h2 id="success-title" class="text-lg font-semibold text-green-600">Success</h2>
         <p id="success-message" class="text-sm text-gray-700">
-          Your addition has been added to the inventory.
+          {{ isRemoval ? 'The items were removed from the inventory.' : 'Your addition has been added to the inventory.' }}
         </p>
         <div class="mt-4 flex justify-end gap-2">
           <button
@@ -87,7 +87,9 @@
       aria-labelledby="add-error-title"
     >
       <div class="bg-white rounded-lg p-5 w-full max-w-xs mx-2 md:max-w-md shadow-xl">
-        <h2 id="add-error-title" class="text-lg font-semibold text-red-600">Could not add item</h2>
+        <h2 id="add-error-title" class="text-lg font-semibold text-red-600">
+         {{ isRemoval ? 'Could not remove item' : 'Could not add item' }}
+        </h2>
         <p class="text-sm text-gray-700">{{ addErrorMessage }}</p>
         <div class="mt-4 flex justify-end gap-2">
           <button
@@ -110,9 +112,11 @@
       aria-describedby="confirm-addition-message"
     >
       <div class="bg-white rounded-lg p-5 w-full max-w-xs mx-2 md:max-w-md shadow-xl">
-        <h2 id="confirm-addition-title" class="text-lg font-semibold text-gray-900">Confirm Addition</h2>
+        <h2 id="confirm-addition-title" class="text-lg font-semibold text-gray-900">
+          {{ isRemoval ? 'Confirm Removal' : 'Confirm Addition' }}
+        </h2>
         <p id="confirm-addition-message" class="text-sm text-gray-700">
-          Please confirm the following addition details are correct.
+          {{ isRemoval ? 'Please confirm the following removal details are correct.' : 'Please confirm the following addition details are correct.' }}
         </p>
         <ul class="mt-2 pl-5 list-disc text-sm text-gray-700">
           <li>
@@ -136,7 +140,7 @@
             class="px-4 py-2 rounded-md bg-green-600 text-white font-semibold hover:bg-green-700 disabled:opacity-50"
             @click="addToInventory"
           >
-            Confirm Addition
+            {{ isRemoval ? 'Confirm Removal' : 'Confirm Addition' }}
           </button>
         </div>
       </div>
@@ -151,13 +155,15 @@ import { useAuthenticatedFetch } from "../../composables/useAuthenticatedFetch";
 
 const route = useRoute();
 const code = computed(() => String(route.params.code));
+const isRemoval = computed(() => code.value.endsWith('-r'))
+const baseCode = computed(() => code.value.replace(/-r$/, ''))
 const apiFetch = useAuthenticatedFetch();
 const sessionState = authClient.useSession();
 const isAdmin = computed(() => sessionState.value?.data?.user.role === "admin");
 type QRItem = { code: string; category: string; gender: string; size: string };
 const { data: item, error } = await useAsyncData(
-  () => `qr-item:${code.value}`,
-  () => apiFetch<QRItem>(`/api/qr-codes/${encodeURIComponent(code.value)}`),
+  () => `qr-item:${baseCode.value}`,
+  () => apiFetch<QRItem>(`/api/qr-codes/${encodeURIComponent(baseCode.value)}`),
 );
 if (error.value && error.value.statusCode !== 404) throw createError(error.value);
 
@@ -173,8 +179,8 @@ for(const c of categories.value){
     }
   }
 }
-const validCode=computed(()=>{
-  return codeList.value.includes(code.value); 
+const validCode = computed(() => {
+  return codeList.value.includes(baseCode.value);
 })
 
 
@@ -198,12 +204,10 @@ async function addToInventory() {
   if (!item.value) return;
   submitting.value = true;
   try {
-    await apiFetch(`/api/qr-codes/${encodeURIComponent(code.value)}`, {
-      method: "POST",
-      body: {
-        quantity: quantity.value,
-      },
-    });
+    await apiFetch(`/api/qr-codes/${encodeURIComponent(baseCode.value)}`, {
+     method: isRemoval.value ? "DELETE" : "POST",
+     body: { quantity: quantity.value },
+     });
     showConfirmPopup.value = false;
     quantity.value = 1;
     showSuccessPopup.value = true;
