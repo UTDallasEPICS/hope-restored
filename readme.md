@@ -50,6 +50,7 @@ Better Auth: Handles user login and authentication
 Nodemailer (SMTP / Gmail): Sends emails as verification
 ParadeDB / PostgreSQL (Docker service): Supports database search and analytics services through docker
 Chart.js: Displays graphs and analytics charts in the dashboard
+qrcode: Generates QR codes for inventory items and reports
 
 ## Tech Stack
 Frontend: Vue 3 + Nuxt 4 (Builds UI and admin dashboard)
@@ -83,13 +84,13 @@ root/
 ├── admin/
 │   ├── components/            # Vue.js components
 │   ├── lib/
+│   ├── middleware/ 	       # Page access control
 │   ├── pages/                 # Pages for navigation
 │   ├── server/
 │   │   ├── api/               # Server-side API handling
-│   │   ├── db/                # Database models or utilities
-│   │   ├── middleware/        # API middleware
-│   │   ├── usage/             # Prisma functions
-│   ├── static/                # Holds all community info module CSV files
+│   │   ├── middleware/        # API middleware 
+│   │   ├── utils/             # Backend helper functions
+│   ├── roles/                 # Staff roles
 │   ├── utils/                 # General utility functions
 │
 ├── .env.example               # Example .env file
