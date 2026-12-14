@@ -45,6 +45,30 @@ The activity page (activity.vue) provides:
 - Search functionality
 - Filtering options for recorded system actions
 
+## User Workflows
+The system has three user roles: admin, staff, and scanner. All users sign in the same way: enter your email, then enter the one-time code that is emailed to you. There is no public sign-up; admins create accounts.
+
+# Admin
+Admins can access every page. They can:
+- Create and delete accounts, with a confirmation popup before deleting
+- Generate printable QR codes by item type and gender
+- Review the activity log of who changed inventory and when.
+- Do everything staff can do
+
+# Staff
+Staff can access Home, Reports, Inventory, Checkout, and scanned QR item pages. They can:
+- Add donated items: choose a category, enter quantities by gender and size, and confirm
+- Check out items to a client : choose a category, enter quantities to remove, and confirm
+- View daily, weekly, and monthly reports 
+- Add items by scanning a QR code
+
+# Scanner
+Scanner accounts can only access Home and scanned QR item pages. They can:
+- Scan an item's QR code with a phone
+- Check that the item shown is correct (category, gender, size), enter the quantity, and confirm
+- If signed out, log in and be returned to the scanned item
+
+
 ## Third-Party Integrations
 Better Auth: Handles user login and authentication
 Nodemailer (SMTP / Gmail): Sends emails as verification
