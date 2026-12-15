@@ -88,7 +88,7 @@ const CodeList = computed(() => {
   let codes = [];
   if (category.value != '' && gender.value != '') {
     for (const s of apparelSizes.value) {
-      codes.push(category.value + s + gender.value + (removeMode.value ? '-r' : ''))
+      codes.push(category.value + ' ' + s + ' '+gender.value + (removeMode.value ? '-r' : ''))
     }
   }
   return codes;

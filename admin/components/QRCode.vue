@@ -1,6 +1,6 @@
 <template>
 <div>
-    <h1>{{ props.value }}</h1>
+    <h1 class="text-2xl">{{ props.value }}</h1>
     <img v-if="src" :src="src" alt="QR code" />
 </div>
   
@@ -16,7 +16,7 @@ const src = ref('')
 const requestUrl = useRequestURL()
 
 const fullUrl = computed(() => {
-  const path = props.value.replace(/^\/+/, '')
+  const path = props.value.replace(/^\/+/, '').replaceAll(' ','');
   return `${requestUrl.origin}/qr-code/${encodeURIComponent(path)}`
 })
 
