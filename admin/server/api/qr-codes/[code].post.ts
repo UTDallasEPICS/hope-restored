@@ -1,7 +1,7 @@
 import { createError, defineEventHandler, getRouterParam, readBody } from "h3";
 import { requireSession } from "../../utils/auth";
 import { getQRItem } from "../../utils/qr-item";
-import { addInventory } from "~/server/utils/add-inventory.ts";
+import { addInventory } from "~/server/utils/add-inventory";
 
 export default defineEventHandler(async (event) => {
   const session = await requireSession(event, "scanner");

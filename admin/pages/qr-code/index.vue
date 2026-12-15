@@ -20,7 +20,26 @@
           <option v-for="g in genders" :key="g" :value="g">{{ g }}</option>
         </select>
       </label>
+
+            <div class="flex items-center self-end pb-1 text-sm">
+        <button
+          type="button"
+          role="switch"
+          :aria-checked="removeMode"
+          class="flex items-center gap-2"
+          @click="removeMode = !removeMode"
+        >
+          <span class="relative inline-block w-12 h-6 rounded-full transition-colors"
+                :class="removeMode ? 'bg-red-600' : 'bg-blue-600'">
+            <span class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform"
+                  :class="removeMode ? 'translate-x-6' : ''"></span>
+          </span>
+          <span class="font-medium">{{ removeMode ? 'Removal codes' : 'Addition codes' }}</span>
+        </button>
+      </div>
     </div>
+      
+    
 
     <p v-if="pending">Loading QR codes...</p>
     <p v-else-if="error" class="text-red-600">Could not load QR codes.</p>
@@ -63,12 +82,13 @@ const genders= computed(() =>{
 
 const category = ref('')
 const gender = ref('')
+const removeMode = ref(false)
 
-const CodeList = computed(() =>{
+const CodeList = computed(() => {
   let codes = [];
-  if(category.value != '' && gender.value !=''){
-    for(const s of apparelSizes.value){
-      codes.push(category.value + s + gender.value)
+  if (category.value != '' && gender.value != '') {
+    for (const s of apparelSizes.value) {
+      codes.push(category.value + s + gender.value + (removeMode.value ? '-r' : ''))
     }
   }
   return codes;
