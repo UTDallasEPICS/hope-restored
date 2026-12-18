@@ -63,8 +63,8 @@
             :isSimpleCategory="isSimpleCategory"
             :isOtherCategory="isOtherItems"
             :visibleGenders="visibleGenders"
-            :shoeSizes="shoeSizes"
-            :apparelSizes="apparelSizes"
+            :shoeSizes="visibleSizes"
+            :apparelSizes="visibleSizes"
             :items="items"
             empty-prompt="Select a category above to view inventory"
           />
@@ -222,16 +222,17 @@ const selectedCategory = ref("");
 const personName = ref("");
 const todayDate = ref(new Date().toISOString().split("T")[0]);
 const visibleGenders = ref<string[]>([]);
-
+const visibleSizes = ref<string[]>([]);
 const sizeOptions = ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL+"];
 
-type CategoryRecord = { id: number; catName: string; sizeType: string };
+type CategoryRecord = { id: string; sizes: string[]; genders: string[] };
 const categoryRecords = ref<CategoryRecord[]>([]);
-const categories = computed(() => categoryRecords.value.map((c) => c.catName));
+const categories = computed(() => categoryRecords.value.map((c:CategoryRecord) => c.id));
 
 async function loadCategories() {
   try {
     categoryRecords.value = await apiFetch<CategoryRecord[]>("/api/categories");
+    console.log("Categories:", categoryRecords.value)
   } catch (err) {
     console.error("Error loading categories:", err);
     categoryRecords.value = [];
@@ -239,17 +240,15 @@ async function loadCategories() {
 }
 
 async function loadGendersForCategory(catName: string) {
-  const record = categoryRecords.value.find((c) => c.catName === catName);
+  const record = categoryRecords.value.find((c:CategoryRecord) => c.id === catName);
   if (!record) return [];
-  try {
-    const genders = await apiFetch<{ id: number; gender_name: string }[]>(
-      `/api/categories/${record.id}/genders`,
-    );
-    return genders.map((g) => g.gender_name);
-  } catch (err) {
-    console.error("Error loading genders:", err);
-    return [];
-  }
+  return record.genders.map((g:string) => g);
+}
+
+async function loadSizesForCategory(catName: string){
+  const record = categoryRecords.value.find((c:CategoryRecord) => c.id === catName);
+  if(!record) return [];
+  return record.sizes.map((s:string) => s);
 }
 
 onMounted(loadCategories);
@@ -266,8 +265,10 @@ async function selectCategory(catName:string){
     return;
   }
   const genders = await loadGendersForCategory(catName);
+  const sizes = await loadSizesForCategory(catName);
   if (selectedCategory.value !== catName) return;
   visibleGenders.value = genders;
+  visibleSizes.value = sizes;
   fetchCategoryDetails(catName);
   if(simpleCategories.includes(selectedCategory.value)){
     items.value.push(

@@ -8,6 +8,11 @@ import { requireSession } from '../../utils/auth';
 
 export default defineEventHandler(async (event) => {
   await requireSession(event, 'admin');
+
+  
+
+
+
   const catalog = getQRCatalog(await readQRTypes());
   const dir = resolve(process.cwd(), 'public/qr-code');
   if (catalog.some((item) => !existsSync(`${dir}/${item.code}.png`))) {

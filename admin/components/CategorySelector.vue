@@ -127,6 +127,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import Categories from "../pages/categories.vue";
 
 const CARD_CATEGORIES = ["Shirts", "Pants", "Jackets", "Dresses"];
 

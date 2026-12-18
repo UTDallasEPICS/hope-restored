@@ -2,19 +2,22 @@ import { createError, defineEventHandler, readBody, setResponseStatus } from "h3
 import prisma from "~/lib/prisma";
 
 export default defineEventHandler(async (event) => {
+  const session = await requireSession(event, "admin");
   const body: unknown = await readBody(event);
+
   if (!body || typeof body !== "object" || !("catName" in body) ||
-      !("sizeType" in body) || !("genderIds" in body) ||
-      typeof body.catName !== "string" || typeof body.sizeType !== "string" ||
+      !("sizes" in body) || !("genderIds" in body) ||
+      typeof body.catName !== "string" || !Array.isArray(body.sizes)||
       !Array.isArray(body.genderIds)) {
     throw createError({ statusCode: 400, message: "Category name, size type, and gender IDs are required." });
   }
 
   const catName = body.catName.trim();
-  const sizeType = body.sizeType.trim();
+  const sizeType:unknown[] = body.sizes.length== 0? ['None']: body.sizes;
   const genderIds: unknown[] = body.genderIds;
+
   if (!catName || !sizeType || genderIds.length === 0 ||
-      !genderIds.every((id): id is number => typeof id === "number" && Number.isInteger(id) && id > 0 && id <= 2147483647) ||
+      !genderIds.every((id): id is string => typeof id === "string") ||
       new Set(genderIds).size !== genderIds.length) {
     throw createError({
       statusCode: 400,
@@ -23,30 +26,27 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
-    const category = await prisma.category.create({
-      data: {
-        catName,
-        sizeType,
-        categoryGenders: {
-          create: genderIds.map((id) => ({ gender: { connect: { id } } })),
-        },
-      },
-      select: {
-        id: true,
-        catName: true,
-        sizeType: true,
-        categoryGenders: {
-          select: { gender: { select: { id: true, gender_name: true } } },
-          orderBy: { gender: { gender_name: "asc" } },
-        },
-      },
-    });
+    //for each size & gender insert a 0 record into the inventory table
+    for(const g of genderIds){
+      for(const s of sizeType){
+        const categoryI = await prisma.inventory.create({
+          data:{
+            category:catName,
+            code:String(catName+s+g),
+            size:String(s),
+            gender:String(g),
+            additions:0,
+            quantity:0
+          }
+        })
+      }
+    }
     setResponseStatus(event, 201);
     return {
-      id: category.id,
-      catName: category.catName,
-      sizeType: category.sizeType,
-      genders: category.categoryGenders.map(({ gender }) => gender),
+      // id: category.id,
+      // catName: category.catName,
+      // sizeType: category.sizeType,
+      // genders: category.categoryGenders.map(({ gender }) => gender),
     };
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error) {

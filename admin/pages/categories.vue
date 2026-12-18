@@ -14,7 +14,24 @@
             <option value="">Select size type</option>
             <option v-for="s in sizeTypes" :key="s" :value="s">{{ s }}</option>
           </select>
-
+          <div v-if="sizeType != ''" >
+            <h1> List of included sizes:</h1>
+            <div 
+              class="grid grid-rows-8 grid-flow-col auto-cols-[100px] gap-1 overflow-x-auto"
+            >
+              <div v-for="(_,idx) in sizeEntries" :key="idx" class="bg-gray-200 rounded-md flex px-1">
+                <input 
+                  class=" text-center w-full"
+                  v-model="sizeEntries[idx]"
+                />
+                <button type="button" @click="removeSize(idx)"> x </button>
+              </div>
+              <button type=button class="bg-gray-200 rounded-md text-center w-full" @click="addNewSize">
+                +
+              </button>
+            </div>
+          </div>
+          
           <div>
             <fieldset :disabled="creating || loadingGenders">
               <legend class="text-sm mb-1">Genders (select at least one)</legend>
@@ -23,11 +40,8 @@
                 {{ genderError }}
                 <button type="button" class="underline" @click="loadGenders">Retry</button>
               </p>
-              <p v-else-if="genderOptions.length === 0" class="text-sm text-gray-500">
-                No genders available. Add gender records before creating a category.
-              </p>
               <label v-for="g in genderOptions" :key="g.id" class="mr-4 text-sm">
-                <input type="checkbox" :value="g.id" v-model="selectedGenders" /> {{ g.gender_name }}
+                <input type="checkbox" :value="g" v-model="selectedGenders" /> {{ g }}
               </label>
             </fieldset>
           </div>
@@ -48,34 +62,33 @@
         <table v-if="categories.length" class="w-full text-sm">
           <thead>
             <tr class="text-left border-b border-gray-200">
-              <th class="py-2">Name</th><th>Size type</th><th>Genders</th><th></th>
+              <th class="py-2">Name</th><th>Sizes</th><th>Genders</th><th></th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="c in categories" :key="c.id" class="border-b border-gray-100">
-              <td class="py-2">{{ c.catName }}</td>
-              <td>{{ c.sizeType }}</td>
+              <td class="py-2">{{ c.id }}</td>
               <td>
-                <span v-if="c.genderError" class="text-red-600" role="alert">
-                  {{ c.genderError }}
-                  <button type="button" class="underline" @click="loadCategoryGenders(c)">Retry</button>
-                </span>
-                <span v-else-if="c.genders === null">Loading...</span>
-                <span v-else>{{ c.genders.map((g) => g.gender_name).join(', ') || 'None' }}</span>
+                <span> {{ c.sizes.map((s:string) => s).join(', ') || 'None' }}</span>
+              </td>
+              <td>
+                <span>{{ c.genders.map((g:string) => g).join(', ') || 'None' }}</span>
               </td>
               <td class="text-right">
-                <button type="button" @click="categoryToDelete = c" :disabled="deleting || loadingCategories" class="text-red-600 font-semibold disabled:opacity-50">Delete</button>
+                <div>
+                  <button type="button" @click="prepUpdateCategory(c)" :disabled="deleting || loadingCategories" class="text-blue-600 font-semibold disabled:opacity-50 mx-2">Update</button>
+                  <button type="button" @click="categoryToDelete = c" :disabled="deleting || loadingCategories" class="text-red-600 font-semibold disabled:opacity-50 mx-2">Delete</button>
+                </div>
               </td>
             </tr>
           </tbody>
         </table>
       </section>
-
     </div>
     <div v-if="categoryToDelete" class="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" role="alertdialog" aria-modal="true" aria-labelledby="delete-category-title">
       <div class="bg-white rounded-lg shadow-lg p-6 max-w-sm w-full">
-        <h2 id="delete-category-title" class="font-bold text-lg">Delete {{ categoryToDelete.catName }}?</h2>
-        <p class="my-4">Its gender associations will be deleted. Existing inventory records will remain unchanged.</p>
+        <h2 id="delete-category-title" class="font-bold text-lg">Delete {{ categoryToDelete.id }}?</h2>
+        <p class="my-4">Removes Category from inventory. Reports of Category remain unchanged.</p>
         <p v-if="deleteError" class="text-red-600 text-sm mb-3" role="alert">{{ deleteError }}</p>
         <div class="flex justify-end gap-3">
           <button type="button" @click="categoryToDelete = null; deleteError = ''" :disabled="deleting" class="px-4 py-2 rounded-md border border-gray-300">Cancel</button>
@@ -86,6 +99,57 @@
       </div>
     </div>
   </div>
+
+  <div v-if="categoryToUpdate"class="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" role="alertdialog" aria-modal="true" aria-labelledby="update-category-title">
+    <div class="bg-white rounded-lg shadow-lg p-6 max-w-sm w-full">
+      <h2 id="update-category-title" class="font-bold text-lg">Update {{ categoryToUpdate.id }}</h2>
+      <!-- modal for updating category  -->
+      <section class="bg-white border border-gray-200 rounded-lg shadow-sm p-5">
+        <h1 class="text-2xl font-bold text-indigo-600 mb-4">Create Category</h1>
+        <p v-if="error" class="text-red-600 text-sm mb-3" role="alert">{{ error }}</p>
+        <p v-if="createSuccess" class="text-green-700 text-sm mb-3" role="status">Category created successfully.</p>
+        <form @submit.prevent="handleCreate" class="flex flex-col gap-3 max-w-md">
+          <input v-model="updatingName" type="text" placeholder="Category name" aria-label="Category name" class="field" :disabled="creating" />
+          <div>
+            <h1> List of included sizes:</h1>
+            <div 
+              class="grid grid-rows-8 grid-flow-col auto-cols-[100px] gap-1 overflow-x-auto"
+            >
+              <div v-for="(_,idx) in updatingSizes" :key="idx" class="bg-gray-200 rounded-md flex px-1">
+                <input 
+                  class=" text-center w-full"
+                  v-model="updatingSizes[idx]"
+                />
+                <button type="button" @click="removeSize(idx)"> x </button>
+              </div>
+              <button type=button class="bg-gray-200 rounded-md text-center w-full" @click="addNewSize">
+                +
+              </button>
+            </div>
+          </div>      
+          <div>
+            <fieldset :disabled="creating || loadingGenders">
+              <legend class="text-sm mb-1">Genders (select at least one)</legend>
+              <p v-if="loadingGenders" class="text-sm text-gray-500">Loading genders...</p>
+              <p v-else-if="genderError" class="text-red-600 text-sm" role="alert">
+                {{ genderError }}
+                <button type="button" class="underline" @click="loadGenders">Retry</button>
+              </p>
+              <label v-for="g in genderOptions" :key="g.id" class="mr-4 text-sm">
+                <input type="checkbox" :value="g" v-model="updatingGenders" /> {{ g }}
+              </label>
+            </fieldset>
+          </div>
+        </form>
+      </section>
+      <div class="flex justify-center mt-3 gap-3">
+        <button type="button" @click="categoryToUpdate = null; deleteError = ''" :disabled="deleting" class="px-4 py-2 rounded-md border border-gray-300">Cancel</button>
+        <button type="button" @click="updateCategory" :disabled="deleting" class="px-4 py-2 rounded-md bg-blue-600 text-white font-semibold disabled:opacity-50">
+          {{ deleting ? "Updating..." : "Update" }}
+        </button>
+      </div>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -93,14 +157,25 @@ import { onMounted, ref } from "vue";
 import { useAuthenticatedFetch } from "~/composables/useAuthenticatedFetch";
 import { formatApiError } from "~/utils/format-api-error";
 
-type Gender = { id: number; gender_name: string };
-type Category = { id: number; catName: string; sizeType: string };
-type DisplayCategory = Category & { genders: Gender[] | null; genderError: string };
-type CreatedCategory = Category & { genders: Gender[] };
+type DisplayCategory = string & { genders: string[]; sizes:string[] };
+type CreatedCategory = string & { genders: string[]; sizes:string[] };
 
-const sizeTypes = ["Lettered", "Numbered", "None"];
+
+
+const defaultSizes = new Map<string, string[]>();
+defaultSizes.set("Lettered", ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL+"])
+defaultSizes.set("Numbered", (() => {
+  const arr = [];
+  for (let n = 5; n <= 14.5; n += 0.5) arr.push(String(n));
+    return arr;
+})())
+defaultSizes.set("None", [])
+defaultSizes.set("Custom", []);
+
+const sizeTypes = ["Lettered", "Numbered", "None", "Custom"];
+const sizeEntries = ref<string[]>([]);
 const apiFetch = useAuthenticatedFetch();
-const genderOptions = ref<Gender[]>([]);
+const genderOptions = ref<string[]>(["Male", "Female", "Unisex","Child"]);
 const catName = ref("");
 const sizeType = ref("");
 const selectedGenders = ref<number[]>([]);
@@ -108,45 +183,24 @@ const error = ref("");
 const createSuccess = ref(false);
 const categories = ref<DisplayCategory[]>([]);
 const loadingCategories = ref(true);
-const loadingGenders = ref(true);
+const loadingGenders = ref(false);
 const listError = ref("");
 const genderError = ref("");
 const creating = ref(false);
 const deleting = ref(false);
 const deleteError = ref("");
 const categoryToDelete = ref<DisplayCategory | null>(null);
-
-async function loadGenders() {
-  loadingGenders.value = true;
-  genderError.value = "";
-  try {
-    genderOptions.value = await apiFetch<Gender[]>("/api/genders");
-  } catch (err) {
-    console.error("Error loading genders:", err);
-    genderError.value = formatApiError(err, "Could not load genders.");
-  } finally {
-    loadingGenders.value = false;
-  }
-}
-
-async function loadCategoryGenders(category: DisplayCategory) {
-  category.genderError = "";
-  category.genders = null;
-  try {
-    category.genders = await apiFetch<Gender[]>(`/api/categories/${category.id}/genders`);
-  } catch (err) {
-    console.error("Error loading category genders:", err);
-    category.genderError = formatApiError(err, "Could not load genders.");
-  }
-}
-
+const categoryToUpdate = ref<DisplayCategory | null>(null);
+const updating = ref(false);
+const updatingName = ref("");
+const updatingSizes = ref<string[]>([])
+const updatingGenders= ref<string[]>([])
 async function loadCategories() {
   loadingCategories.value = true;
   listError.value = "";
   try {
-    const data = await apiFetch<Category[]>("/api/categories");
-    categories.value = data.map((category) => ({ ...category, genders: null, genderError: "" }));
-    await Promise.all(categories.value.map(loadCategoryGenders));
+    const data = await apiFetch("/api/categories");
+    categories.value = data;
   } catch (err) {
     console.error("Error loading categories:", err);
     listError.value = formatApiError(err, "Could not load categories.");
@@ -157,31 +211,37 @@ async function loadCategories() {
 
 onMounted(() => {
   void loadCategories();
-  void loadGenders();
 });
+
+watch(sizeType, (newVal:string) =>{
+  if(newVal !== "Custom"){
+    const mapVal = defaultSizes.get(newVal)
+    sizeEntries.value = mapVal? [...mapVal] : undefined
+  }
+    
+})
 
 async function handleCreate() {
   if (creating.value || loadingCategories.value || listError.value || loadingGenders.value || genderError.value) return;
   error.value = "";
   createSuccess.value = false;
+  console.log(selectedGenders.value)
   if (!catName.value.trim() || !sizeType.value || selectedGenders.value.length === 0) {
     error.value = "Name, size type, and at least one gender are required.";
     return;
   }
-  if (categories.value.some((c) => c.catName.toLowerCase() === catName.value.trim().toLowerCase())) {
+  if (categories.value.some((c) => c.id.toLowerCase() === catName.value.trim().toLowerCase())) {
     error.value = "That category already exists.";
     return;
   }
   creating.value = true;
   try {
-    const category = await apiFetch<CreatedCategory>("/api/categories", {
+    await apiFetch<CreatedCategory>("/api/categories", {
       method: "POST",
-      body: { catName: catName.value.trim(), sizeType: sizeType.value, genderIds: selectedGenders.value },
+      credentials: "include",
+      body: { catName: catName.value.trim(), sizes: sizeEntries.value, genderIds: selectedGenders.value },
     });
-    categories.value.push({ ...category, genderError: "" });
-    categories.value.sort((a, b) => a.catName.localeCompare(b.catName));
-    catName.value = "";
-    sizeType.value = "";
+    await loadCategories()
     selectedGenders.value = [];
     createSuccess.value = true;
   } catch (err) {
@@ -197,6 +257,7 @@ async function removeCategory() {
   const id = categoryToDelete.value.id;
   deleting.value = true;
   deleteError.value = "";
+  console.log("delete id:", id)
   try {
     await apiFetch(`/api/categories/${id}`, { method: "DELETE" });
     categories.value = categories.value.filter((c) => c.id !== id);
@@ -208,6 +269,25 @@ async function removeCategory() {
     deleting.value = false;
   }
 }
+
+function addNewSize(){
+  sizeType.value = "Custom"
+  sizeEntries.value.push("");
+}
+
+function removeSize(idx:number){
+  sizeType.value = "Custom"
+  sizeEntries.value.splice(idx,1);
+}
+
+function prepUpdateCategory(cat:DisplayCategory){
+  updatingName.value = cat.id;
+  console.log(cat.sizes)
+  updatingGenders.value = cat.genders;
+  updatingSizes.value = cat.sizes;
+  categoryToUpdate.value = cat
+}
+
 </script>
 
 <style scoped>

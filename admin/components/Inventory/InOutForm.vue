@@ -7,73 +7,24 @@
         </h2>
         <form v-if="selectedCategory" class="flex flex-col gap-5" @submit.prevent="resetScroll">
             <div v-if="items.length">
-                <div v-if="isSimpleCategory">  
-                    <label class="block mb-1 text-[0.95rem] font-medium text-gray-800">
-                        Quantity
-                    </label>
-                    <input
-                        type="number"
-                        min="0"
-                        placeholder="0"
-                        v-model="items[0][0].quantity"
-                        class="w-full rounded-md border border-gray-300 px-3 py-2 text-base shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    />
-                </div>
-                <div v-else-if="isOtherCategory">
-                    <div>
-                        <label class="block mb-1 text-[0.95rem] font-medium text-gray-800">
-                            Item Name
-                        </label>
-                        <input
-                        type="text"
-                        placeholder="e.g. Toaster, Diapers"
-                        v-model="items[0][0].otherItemName"
-                        class="w-full rounded-md border border-gray-300 px-3 py-2 text-base shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                        />
-                    </div>
-                    <div>
-                        <label class="block text-sm font-semibold mb-1">
-                        Quantity
-                        </label>
-                        <input
-                        type="number"
-                        min="0"
-                        placeholder="0"
-                        v-model="items[0][0].quantity"
-                        class="w-full px-3 py-2 border border-gray-300 rounded-md"
-                        />
-                    </div>
-                    <div>
-                        <label for="add-subcategory" class="block mb-1 text-[0.95rem] font-medium text-gray-800">
-                            Category
-                        </label>
-                        <div class="relative">
-                            <select id="add-subcategory"
-                                v-model="items[0][0].gender"
-                                aria-required="true"
-                                class="w-full appearance-none rounded-md border border-gray-300 px-3 py-2 text-base shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                <option value="">Select category</option>
-                                <option
-                                v-for="sub in otherItemsSubcategories"
-                                :key="sub"
-                                :value="sub"
-                                >
-                                {{ sub }}
-                                </option>
-                            </select>
-                            <i
-                                class="fas fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
-                                aria-hidden="true"
-                            ></i>
-                        </div>
-                    </div>
-                </div>
-                <div v-else>   
+                <div>   
                     <section v-for="(gender,genIdx) in visibleGenders" :key="gender" class="border border-gray-200 mb-4 rounded-lg p-4">
                         <h3 class="text-[1rem] font-semibold text-indigo-600 mb-2">{{ gender }}</h3>
-                        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
+                        <div v-if=" sizes[0] == 'None'">  
+                            <label class="block mb-1 text-[0.95rem] font-medium text-gray-800">
+                                Quantity
+                            </label>
+                            <input
+                                type="number"
+                                min="0"
+                                placeholder="0"
+                                v-model="items[genIdx][0].quantity"
+                                class="w-full rounded-md border border-gray-300 px-3 py-2 text-base shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            />
+                        </div>
+                        <div v-else class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
                             <label
-                                v-for="(size,idx) in (selectedCategory === 'Shoes' ? shoeSizes : apparelSizes)"
+                                v-for="(size,idx) in sizes"
                                 :key="`${gender}-${size}`"
                                 class="flex items-center gap-2 rounded-md border border-gray-200 px-2 py-1.5"
                             >
@@ -113,29 +64,12 @@ function resetScroll(){
 const props = defineProps<{
         inForm:boolean,
         selectedCategory:string,
-        isSimpleCategory:boolean,
-        isOtherCategory:boolean,
-        shoeSizes:string[],
-        apparelSizes:string[],
+        sizes:string[],
         visibleGenders:string[],
-        items:{name: string, gender:string, hasSize: boolean, size:string, quantity:number, otherItemName: string;}[][]
+        items:{name: string, gender:string, hasSize: boolean, size:string, quantity:number}[][]
         submitForm:()=>void,
         emptyPrompt?: string,
     }>();
+    
 
-
-const otherItemsSubcategories = [
-  "Appliances",
-  "Infant care",
-  "Hardware",
-  "Electronics",
-  "Furniture",
-  "Bedding",
-  "Kitchen",
-  "Toys",
-  "School supplies",
-  "Personal care",
-  "Cleaning supplies",
-  "Other",
-];
 </script>
