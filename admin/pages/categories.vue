@@ -365,7 +365,7 @@ function prepUpdateCategory(cat:DisplayCategory){
   resetStatuses()
   updatingName.value = cat.id;
   updatingGenders.value = cat.genders;
-  updatingSizes.value = cat.sizes;
+  updatingSizes.value = cat.sizes.map((s) => s);
   categoryToUpdate.value = cat
 }
 
@@ -383,11 +383,12 @@ async function updateCategory(){
   if (!categoryToUpdate.value || updating.value) return; 
   resetStatuses()
   if(duplicateSizes(true) ){
-     error.value = "Sizes cannot have duplicates"
+     updateError.value = "Sizes cannot have duplicates"
     return;
   }
   if(updatingGenders.value.length === 0){
-    error.value = "Must have at least one gender selected"
+    updateError.value = "Must have at least one gender selected"
+    return;
   }
   updating.value = true;
   const id = updatingName.value;

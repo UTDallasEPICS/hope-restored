@@ -14,7 +14,11 @@
             </button>
         </div>
 
-        <ReportCharts v-if="showChartsModal" @close="showChartsModal = false" />
+        <ReportCharts 
+            v-if="showChartsModal" 
+            @close="showChartsModal = false" 
+            :visibleCategories = [...trackedCategores]
+        />
 
         <!-- Previous Reports Modal -->
         <div v-if="showPreviousReportsModal" class="modal-overlay" >
@@ -201,7 +205,7 @@
                                     </tr>
                                 </thead>
                                 <tbody v-for="row in selectedReportRows" :key="row.category">
-                                    <tr class="master-category-row report-summary-row">
+                                    <tr v-if="trackedCategores.has(row.category)" class="master-category-row report-summary-row">
                                         <td class="master-category-label">{{ row.category }}</td>
                                         <td class="master-value">{{ row.quantity }}</td>
                                         <td class="master-value">{{ row.additions }}</td>
@@ -221,7 +225,7 @@
                                                 <td></td>
                                             </tr>
                                             <tr
-                                                v-for="infoRow in infoRowsWithQuantity(gender)"
+                                                v-for="infoRow in infoRowsWithQuantity(row.category, gender)"
                                                 :key="`${row.category}-${gender.name}-${infoRow.size}`"
                                                 class="master-detail-row"
                                             >
@@ -286,7 +290,7 @@
                                 <td></td>
                             </tr>
                             <tr
-                                v-for="infoRow in infoRowsWithQuantity(gender)"
+                                v-for="infoRow in infoRowsWithQuantity(row.category, gender)"
                                 :key="`${row.category}-${gender.name}-${infoRow.size}`"
                                 class="master-detail-row"
                             >
@@ -357,7 +361,8 @@ const lastReportType = ref(null);
 const selectedDate = ref(null);
 const showFullInv = ref(false);
 const showFullReport = ref(false);
-
+const trackedCategores = new Set()
+const categorySizeMap = new Map()
 const monthNames = [
     'January','February','March','April','May','June',
     'July','August','September','October','November','December',
@@ -413,6 +418,15 @@ const visibleDays = computed(() => {
     return days;
 });
 
+async function getTrackedSizes(){
+    const tc = [...trackedCategores]
+    tc.map(async (category) =>{
+        const so = await apiFetch(`/api/sizeOrder/${category}`)
+        categorySizeMap.set(category,new Set(so));
+    })
+    console.log(categorySizeMap);
+}
+
 onMounted(async () => {
     pageLoading.value = true;
     pageLoadError.value = '';
@@ -423,6 +437,8 @@ onMounted(async () => {
             apiFetch('/api/inventory/first-date').catch(() => null),
         ]);
         fullReport.value = Array.isArray(inventory) ? inventory : [];
+        inventory.map((item) => trackedCategores.add(item.category))
+        await getTrackedSizes()
         if (firstDate?.firstDate) {
             firstInventoryDate.value = new Date(firstDate.firstDate);
         }
@@ -875,8 +891,15 @@ function gendersWithQuantity(genders) {
     );
 }
 
-function infoRowsWithQuantity(gender) {
-    return (gender.info ?? []);//.filter((i) => i.quantity !== 0);
+function infoRowsWithQuantity(category,gender) {
+    const result = [];
+    gender.info.map((ir) => {
+        if(categorySizeMap.get(category).has(ir.size)){
+            result.push(ir);
+        }
+    })
+    console.log("Results",result);
+    return (result);
 }
 
 function hasMasterBreakdown(row) {

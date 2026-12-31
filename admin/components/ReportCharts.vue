@@ -113,6 +113,16 @@ import { normalizeGenderSizes } from '../composables/inventorySizes.ts';
 
 ChartJS.register(BarElement, CategoryScale, Legend, LinearScale, LineElement, PointElement, Tooltip);
 
+const props = defineProps({
+    visibleCategories:{
+        type: Array,
+        default: () => []
+    }
+});
+
+const catSet = new Set(props.visibleCategories)
+console.log("Visible:",catSet)
+
 defineEmits(['close']);
 
 const GENDERS = ['Male', 'Female', 'Child', 'Unisex'];
@@ -300,8 +310,8 @@ async function loadSnapshot() {
     error.value = '';
     try {
         const data = await fetchReport(startOfDay(new Date()));
-        console.log("Data:",data)
         snapshot.value = Array.isArray(data) ? data : [];
+        snapshot.value = snapshot.value.filter((r) => catSet.has(r.category))
         sizeCategory.value = sizedCategories.value[0] ?? '';
         lineCategory.value = allCategories.value[0] ?? '';
     } catch (err) {

@@ -69,7 +69,7 @@
                         :key="row.size"
                         class="category-details-table__row"
                     >
-                        <td data-label="Size">{{ row.size }}{{ visibleSizes.includes(row.size)? "" : "-Not-Tracked" }}</td>
+                        <td data-label="Size">{{ visibleSizes.includes(row.size)? row.size: '' }}</td>
                         <td data-label="Quantity">{{ row.quantity }}</td>
                         <td data-label="Added">{{ row.additions }}</td>
                         <td data-label="Removed">{{ row.removals }}</td>
@@ -120,8 +120,12 @@ onMounted(() => {
 const tableData = computed(() => {
     for (const g of props.genders) {
         if (g.name === gender.value) {
-            console.log(g);
-            return g;
+            const filteredInfo = g.info.filter((i) => props.visibleSizes.includes(i.size))
+            console.log(filteredInfo)
+            return {
+                name:g.name,
+                info:filteredInfo
+            };
         }
     }
     return undefined;
