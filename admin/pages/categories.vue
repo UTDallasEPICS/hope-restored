@@ -195,7 +195,7 @@
 import { onMounted, ref } from "vue";
 import { useAuthenticatedFetch } from "~/composables/useAuthenticatedFetch";
 import { formatApiError } from "~/utils/format-api-error";
-import Popup from "../components/popup.vue";
+import Popup from "../components/Popup.vue";
 
 type DisplayCategory = string & { genders: string[]; sizes:string[] };
 type CreatedCategory = string & { genders: string[]; sizes:string[] };
