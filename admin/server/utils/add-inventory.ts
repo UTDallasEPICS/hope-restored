@@ -11,7 +11,6 @@ type InventoryAddition = {
 /** Shared by staff inventory entry and the restricted QR addition endpoint. */
 export async function addInventory(entry: InventoryAddition, user: { email?: string | null; name?: string | null }) {
   const invCode = String(entry.category) + String(entry.size ?? "") + String(entry.gender ?? "");
-
   try {
     await prisma.inventory.upsert({
       where: { code: invCode },

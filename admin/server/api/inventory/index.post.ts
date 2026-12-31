@@ -5,7 +5,6 @@ import { addInventory } from "~/server/utils/add-inventory.ts";
 export default defineEventHandler(async (event) => {
   const session = await requireSession(event, "staff");
   const entry = await readBody(event);
-
   if (!entry?.category || entry.quantity == null) {
     throw createError({
       statusCode: 400,

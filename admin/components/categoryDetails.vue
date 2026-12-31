@@ -1,7 +1,6 @@
 <template>
     <div class="category-details-panel" role="dialog" aria-modal="true" :aria-label="`Details for ${category}`">
         <h1 class="category-details-title">Viewing Details for {{ category }}</h1>
-
         <div class="category-details-toolbar">
             <div class="category-details-select-wrap">
                 <button
@@ -58,7 +57,7 @@
             <table class="category-details-table">
                 <thead>
                     <tr>
-                        <th scope="col">{{ sizeColumnLabel }}</th>
+                        <th scope="col">Size</th>
                         <th scope="col">Quantity</th>
                         <th scope="col">Added</th>
                         <th scope="col">Removed</th>
@@ -70,7 +69,7 @@
                         :key="row.size"
                         class="category-details-table__row"
                     >
-                        <td data-label="Size">{{ row.size }}</td>
+                        <td data-label="Size">{{ visibleSizes.includes(row.size)? row.size: '' }}</td>
                         <td data-label="Quantity">{{ row.quantity }}</td>
                         <td data-label="Added">{{ row.additions }}</td>
                         <td data-label="Removed">{{ row.removals }}</td>
@@ -96,15 +95,12 @@ const props = defineProps<{
     }[];
     category: string;
     closeFunction: () => void;
+    visibleSizes: string[]
 }>();
 
 const genderList = ref<string[]>([]);
 const gender = ref<string>();
 const accordionOpen = ref(false);
-
-const sizeColumnLabel = computed(() =>
-    props.category === 'Other Items' ? 'Item' : 'Size',
-);
 
 
 
@@ -124,7 +120,12 @@ onMounted(() => {
 const tableData = computed(() => {
     for (const g of props.genders) {
         if (g.name === gender.value) {
-            return g;
+            const filteredInfo = g.info.filter((i) => props.visibleSizes.includes(i.size))
+            console.log(filteredInfo)
+            return {
+                name:g.name,
+                info:filteredInfo
+            };
         }
     }
     return undefined;

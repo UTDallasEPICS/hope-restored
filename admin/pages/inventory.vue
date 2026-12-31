@@ -26,6 +26,7 @@
           :selected-category="selectedCategory"
           :category-details="categoryDetails"
           :visible-genders="visibleGenders"
+          :visible-sizes="visibleSizes"
         />
 
         <!-- Right half: Add form (match left panel height) -->
@@ -33,10 +34,7 @@
           class="h-full min-h-0"
           :inForm="true"
           :selectedCategory="selectedCategory"
-          :isSimpleCategory="isSimpleCategory"
-          :isOtherCategory="isOtherItems"
-          :shoeSizes="shoeSizeOptions"
-          :apparelSizes="sizeOptions"
+          :sizes="visibleSizes"
           :visibleGenders="visibleGenders"
           :items="items"
           :submitForm="confirmAddition"
@@ -70,41 +68,7 @@
           </div>
         </div>
       </div>
-
-      <!-- Empty inputs error popup -->
-      <div
-        v-if="showEmptyInputError"
-        class="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
-        role="alertdialog"
-        aria-labelledby="error-title"
-        aria-describedby="error-message"
-      >
-        <div class="bg-white rounded-lg p-5 w-full max-w-md shadow-xl">
-          <h2 id="error-title" class="text-lg font-semibold text-red-600">
-            Missing Information
-          </h2>
-          <p id="error-message" class="text-sm text-gray-700">
-            {{
-              isSizedCategory
-                ? "Please enter at least one valid quantity (1 or greater). Leave boxes empty to skip sizes."
-                : isSimpleCategory && !isOtherItems
-                ? "Please enter a quantity."
-                : isOtherItems
-                  ? "Please fill in item name, category, and quantity."
-                  : "Please fill in all fields: quantity, gender, and size are required before confirming."
-            }}
-          </p>
-          <div class="mt-4 flex justify-end gap-2">
-            <button
-              type="button"
-              class="px-4 py-2 rounded-md bg-green-600 text-white font-semibold hover:bg-green-700"
-              @click="showEmptyInputError = false"
-            >
-              Ok
-            </button>
-          </div>
-        </div>
-      </div>
+      
 
       <!-- Add failed error popup -->
       <div
@@ -189,26 +153,38 @@ import InOutForm from "../components/Inventory/InOutForm.vue";
 import InventoryPanel from "../components/Inventory/InventoryPanel.vue";
 import { formatApiError } from "../utils/format-api-error";
 import {
-  sizeOptions,
-  shoeSizeOptions,
   getDefaultSizesForCategory,
   normalizeGenderSizes,
 } from "../composables/inventorySizes";
 
-const categories = [
-  "Shirts",
-  "Pants",
-  "Jackets",
-  "Dresses",
-  "Underwear",
-  "Shoes",
-  "Snack Packs",
-  "Hygiene Packs",
-  "Blankets",
-  "Other Items"
-];
-let visibleGenders = ["Male", "Female", "Child"];
-const items= ref<{name: string, gender:string, hasSize: boolean, size:string, quantity:number, otherItemName: string}[][]>([]);
+type CategoryRecord = { id: string; sizes: string[]; genders: string[] };
+const categoryRecords = ref<CategoryRecord[]>([]);
+const categories = computed(() => categoryRecords.value.map((c:CategoryRecord) => c.id));
+const visibleGenders = ref<string[]>([]);
+const visibleSizes = ref<string[]>([]);
+async function loadCategories() {
+  try {
+    categoryRecords.value = await apiFetch<CategoryRecord[]>("/api/categories");
+  } catch (err) {
+    console.error("Error loading categories:", err);
+    categoryRecords.value = [];
+  }
+}
+
+async function loadGendersForCategory(catName: string) {
+  const record = categoryRecords.value.find((c:CategoryRecord) => c.id === catName);
+  if (!record) return [];
+  return record.genders.map((g:string) => g);
+}
+
+async function loadSizesForCategory(catName: string){
+  const record = categoryRecords.value.find((c:CategoryRecord) => c.id === catName);
+  if(!record) return [];
+  return record.sizes.map((s:string) => s);
+}
+
+onMounted(loadCategories);
+const items= ref<{name: string, gender:string, hasSize: boolean, size:string, quantity:number}[][]>([]);
 
 
 
@@ -235,93 +211,37 @@ type AdditionPayload = {
     hasSize: boolean;
     size: string;
     quantity: number;
-    otherItemName: string;
 };
 const pendingAdditionPayloads = ref<AdditionPayload[]>([]);
 const additionPreviewItems = ref<
   { category: string; gender: string; size: string; quantity: number }[]
 >([]);
 
-const isShoes = computed(() => selectedCategory.value === "Shoes");
-const simpleCategories = ["Snack Packs", "Hygiene Packs", "Blankets"];
-const isOtherItems = computed(() => selectedCategory.value === "Other Items");
-const isSimpleCategory = computed(() =>
-  simpleCategories.includes(selectedCategory.value),
-);
-const isSizedCategory = computed(
-  () => !isSimpleCategory.value && !isOtherItems.value,
-);
-const formSizeOptions = computed(() =>
-  isShoes.value ? shoeSizeOptions : sizeOptions,
-);
 
-function selectCategory(catName:string){
+async function selectCategory(catName:string){
   selectedCategory.value = catName;
   items.value= [];
-   fetchCategoryDetails(catName);
-  if(simpleCategories.includes(selectedCategory.value)){
+  const genders = await loadGendersForCategory(catName);
+  const sizes = await loadSizesForCategory(catName);
+  if (selectedCategory.value !== catName) return;
+  visibleGenders.value = genders;
+  visibleSizes.value = sizes;
+  fetchCategoryDetails(catName);
+  for(const gender of visibleGenders.value){  
     items.value.push(
-      [{name:selectedCategory.value,
-        gender:"",
-        hasSize:false,
-        size:"",
-        quantity:0,
-        otherItemName:""
-      }]
+      sizes.map((size:string) => ({
+        gender: gender,
+        name: selectedCategory.value,
+        hasSize: true,
+        size:size,
+        quantity: 0,
+      }))
     )
-  }
-  else if (selectedCategory.value == "Shoes"){
-    for(const gender of visibleGenders){
-      items.value.push(
-        shoeSizeOptions.map((size) => ({
-          gender: gender,
-          name: selectedCategory.value,
-          hasSize: true,
-          size:size,
-          quantity: 0,
-          otherItemName: ""
-        }))
-      )
-    }
-  }
-  else if(selectedCategory.value == "Other Items"){
-    items.value.push(
-      [{name:selectedCategory.value,
-        gender:"",
-        hasSize:false,
-        size:"N/A",
-        quantity:0,
-        otherItemName:""
-      }]
-    )
-  }
-  else{
-    if(selectedCategory.value == "Dresses"){
-        visibleGenders = ["Female"]
-    }
-    else{
-      visibleGenders = ["Male", "Female", "Child"];
-    }
-    for(const gender of visibleGenders){  
-      items.value.push(
-        sizeOptions.map((size) => ({
-          gender: gender,
-          name: selectedCategory.value,
-          hasSize: true,
-          size:size,
-          quantity: 0,
-          otherItemName: ""
-        }))
-      )
-    }
   }
 }
 
-watch(isShoes, () => {
-});
-
 watch(
-  [selectedCategory, formSizeOptions],
+  [selectedCategory],
   () => {
   },
   { immediate: true },
@@ -334,11 +254,9 @@ async function fetchCategoryDetails(category: string) {
       params: { category },
     });
     const fallbackGenders =
-      category === "Other Items"
-        ? []
-        : (visibleGenders || []).map((gender) => ({
+       (visibleGenders.value || []).map((gender) => ({
             name: gender,
-            info: getDefaultSizesForCategory(category).map((size) => ({
+            info: visibleSizes.value.map((size) => ({
               size,
               quantity: 0,
             })),
@@ -347,7 +265,7 @@ async function fetchCategoryDetails(category: string) {
       data.length > 0
         ? data.map((entry) => ({
             ...entry,
-            genders: normalizeGenderSizes(category, entry.genders ?? []),
+            genders: normalizeGenderSizes(category, entry.genders ?? [], visibleSizes.value),
           }))
         : [{ category, quantity: 0, genders: fallbackGenders }];
 
@@ -369,18 +287,10 @@ async function confirmAddition() {
   }
   pendingAdditionPayloads.value = additions;
   for(const addition of additions){
-    if(selectedCategory.value !== "Other Items")
     additionPreviewItems.value.push({
       ...addition,
       category:selectedCategory.value
     })
-    else{
-      additionPreviewItems.value.push({
-      ...addition,
-      category:selectedCategory.value,
-      size:addition.otherItemName
-    })
-    }
   }
   
   showAdditionConfirmPopup.value = true;
@@ -392,17 +302,13 @@ async function confirmPendingAdditions() {
 
   try {
     for (const body of pendingAdditionPayloads.value) {
-      console.log(body);
       await apiFetch("/api/inventory", {
         method: "POST",
         credentials: "include",
         body: {
           ...body,
           category: selectedCategory.value,
-          size:
-            selectedCategory.value !== "Other Items"
-              ? body.size
-              : body.otherItemName,
+          size: body.size  
         },
       });
     }

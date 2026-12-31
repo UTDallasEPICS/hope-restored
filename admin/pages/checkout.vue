@@ -49,6 +49,7 @@
           :selected-category="selectedCategory"
           :category-details="categoryDetails"
           :visible-genders="visibleGenders"
+          :visible-sizes="visibleSizes"
         />
 
         <!-- RIGHT: removal form first on mobile -->
@@ -60,11 +61,8 @@
             :inForm="false"
             :selectedCategory="selectedCategory"
             :submitForm="openCheckoutConfirm"
-            :isSimpleCategory="isSimpleCategory"
-            :isOtherCategory="isOtherItems"
             :visibleGenders="visibleGenders"
-            :shoeSizes="shoeSizes"
-            :apparelSizes="apparelSizes"
+            :sizes="visibleSizes"
             :items="items"
             empty-prompt="Select a category above to view inventory"
           />
@@ -150,6 +148,7 @@ import {
   ref,
   computed,
   watch,
+  onMounted,
 } from "vue";
 import { useRouter } from "vue-router";
 import InOutForm from "../components/Inventory/InOutForm.vue";
@@ -220,95 +219,63 @@ const selectedCategory = ref("");
 
 const personName = ref("");
 const todayDate = ref(new Date().toISOString().split("T")[0]);
-const visibleGenders = computed(() =>{
-  return selectedCategory.value !== "Dresses" ?["Male", "Female", "Child"]: ["Female"]}
+const visibleGenders = ref<string[]>([]);
+const visibleSizes = ref<string[]>([]);
 
-);
+type CategoryRecord = { id: string; sizes: string[]; genders: string[] };
+const categoryRecords = ref<CategoryRecord[]>([]);
+const categories = computed(() => categoryRecords.value.map((c:CategoryRecord) => c.id));
 
-const sizeOptions = ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL+"];
+async function loadCategories() {
+  try {
+    categoryRecords.value = await apiFetch<CategoryRecord[]>("/api/categories");
+  } catch (err) {
+    console.error("Error loading categories:", err);
+    categoryRecords.value = [];
+  }
+}
 
-const categories = [
-  { name: "Shirts", hasSize: true },
-  { name: "Pants", hasSize: true },
-  { name: "Jackets", hasSize: true },
-  { name: "Dresses", hasSizee: true},
-  { name: "Underwear", hasSize: true },
-  { name: "Shoes", hasSize: true },
-  { name: "Snack Packs", hasSize: false },
-  { name: "Hygiene Packs", hasSize: false },
-  { name: "Blankets", hasSize: false },
-  { name: "Other Items", hasSize: false },
-];
-const isSimpleCategory = ref(false);
-const isOtherItems = ref(false);
+async function loadGendersForCategory(catName: string) {
+  const record = categoryRecords.value.find((c:CategoryRecord) => c.id === catName);
+  if (!record) return [];
+  return record.genders.map((g:string) => g);
+}
+
+async function loadSizesForCategory(catName: string){
+  const record = categoryRecords.value.find((c:CategoryRecord) => c.id === catName);
+  if(!record) return [];
+  return record.sizes.map((s:string) => s);
+}
+
+onMounted(loadCategories);
 const items = ref<CheckoutItem[][]>([]);
 
-function selectCategory(catName:string){
+async function selectCategory(catName:string){
   selectedCategory.value = catName;
   items.value= [];
   if (!catName) {
-    isSimpleCategory.value = false;
-    isOtherItems.value = false;
     return;
   }
+  const genders = await loadGendersForCategory(catName);
+  const sizes = await loadSizesForCategory(catName);
+  if (selectedCategory.value !== catName) return;
+  visibleGenders.value = genders;
+  visibleSizes.value = sizes;
   fetchCategoryDetails(catName);
-  if(simpleCategories.includes(selectedCategory.value)){
-    items.value.push(
-      [{name:selectedCategory.value,
-        gender:"",
-        hasSize:false,
-        size:"",
-        quantity:0,
-        otherItemName:""
-      }]
-    )
-    isSimpleCategory.value = true;
-  }
-  else if (selectedCategory.value == "Shoes"){
     for(const gender of visibleGenders.value){
-      items.value.push(
-        shoeSizes.map((size) => ({
-          gender: gender,
-          name: selectedCategory.value,
-          hasSize: true,
-          size:size,
-          quantity: 0,
-          otherItemName: ""
-        }))
-      )
-    }
-    isSimpleCategory.value = false;
-    isOtherItems.value = false;
-  }
-  else if(selectedCategory.value == "Other Items"){
     items.value.push(
-      [{name:selectedCategory.value,
-        gender:"",
-        hasSize:false,
-        size:"N/A",
-        quantity:0,
-        otherItemName:""
-      }]
+      visibleSizes.value.map((size:string) => ({
+        gender: gender,
+        name: selectedCategory.value,
+        hasSize: true,
+        size:size,
+        quantity: 0,
+        otherItemName: ""
+      }))
     )
-    isOtherItems.value = true;
-  }
-  else{
-    for(const gender of visibleGenders.value){
-      items.value.push(
-        sizeOptions.map((size) => ({
-          gender: gender,
-          name: selectedCategory.value,
-          hasSize: true,
-          size:size,
-          quantity: 0,
-          otherItemName: ""
-        }))
-      )
-    }
-    isSimpleCategory.value = false;
-    isOtherItems.value = false;
   }
 }
+
 
 /* ----------------------
    Inventory
@@ -317,15 +284,6 @@ function selectCategory(catName:string){
 const availableMap = ref<Record<string, number>>({});
 
 const loadingInventory = ref(false);
-// Category-specific rules
-const simpleCategories = ["Snack Packs", "Hygiene Packs", "Blankets"];
-const otherItemsCategory = "Other Items";
-const apparelSizes = ["XS", "S", "M", "L", "XL","2XL", "3XL", "4XL+"];
-const shoeSizes = (() => {
-  const arr = [];
-  for (let n = 5; n <= 14.5; n += 0.5) arr.push(String(n));
-  return arr;
-})();
 
 const categoryDetails = ref<{ catDetails: InventoryCategoryGroup[] }>({
   catDetails: [],
@@ -350,17 +308,12 @@ async function fetchCategoryDetails(category: string) {
         map[category + gender.name + row.size] = row.quantity;
       }
     }
-    if (simpleCategories.includes(category)) {
-      map[category] = Number(InventoryInfo.quantity || 0);
-    }
     availableMap.value = map;
 
     const fallbackGenders =
-      category === otherItemsCategory
-        ? []
-        : visibleGenders.value.map((gender) => ({
+      visibleGenders.value.map((gender:string) => ({
             name: gender,
-            info: getDefaultSizesForCategory(category).map((size) => ({
+            info: visibleSizes.value.map((size:string) => ({
               size,
               quantity: 0,
             })),
@@ -369,7 +322,7 @@ async function fetchCategoryDetails(category: string) {
       data.length > 0
         ? data.map((entry) => ({
             ...entry,
-            genders: normalizeGenderSizes(category, entry.genders ?? []),
+            genders: normalizeGenderSizes(category, entry.genders ?? [], visibleSizes.value),
           }))
         : [{ category, quantity: 0, genders: fallbackGenders }];
 
@@ -403,9 +356,7 @@ const removedListServer = ref<string[]>([]);
 
 const removedList = computed(() =>
   items.value.flatMap((gender) => gender.filter((i) => i.quantity > 0).map((i) =>
-      i.name === "Other Items"
-        ? `${i.quantity} ${i.otherItemName || "Other Items"}`
-        : !simpleCategories.includes(i.name) ? ` ${i.quantity} ${i.gender} ${i.name} (${i.size})` : `${i.quantity} ${i.gender} ${i.name}`,
+      ` ${i.quantity} ${i.gender} ${i.name} (${i.size})`,
     ),)
     
 );
@@ -425,12 +376,10 @@ function openCheckoutConfirm() {
       
     }
     else{
-      const usesSharedInventory = simpleCategories.includes(r.name);
-      const requestedGender = usesSharedInventory ? "": r.gender;
+      const requestedGender = r.gender;
       const available =
         (availableMap.value[r.name + requestedGender + r.size] ?? 0) +
-          (usesSharedInventory? 0 : (availableMap.value[r.name + "" + r.size] ?? 0));
-          console.log("Available:", availableMap.value);
+          ((availableMap.value[r.name + "" + r.size] ?? 0));
       if (r.quantity > available) {
         alert(`${r.gender} ${r.name} ${r.size}: Requested ${r.quantity}, Available ${available}`);
         return;
@@ -447,21 +396,12 @@ async function confirmCheckout() {
 
   const removals = items.value.flatMap((gender) => gender.filter((i) => i.quantity > 0))
     .map((i) =>
-      i.name === "Other Items"
-        ? {
-            category: "Other Items",
-            size: "N/A",
-            quantity: i.quantity,
-            gender: i.otherItemName?.trim() || "",
-          }
-        : {
+       ({
             category: i.name,
             size: i.size,
             quantity: i.quantity,
-            gender: simpleCategories.includes(i.name)
-              ? ""
-              : i.gender,
-          },
+            gender: i.gender,
+          }),
     );
 
   try {
@@ -483,9 +423,7 @@ async function confirmCheckout() {
   }
 
   removedListServer.value = removals.map((r) =>
-    r.category === "Other Items"
-      ? `${r.quantity} ${r.gender || "Other Items"}`
-      : !simpleCategories.includes(r.category) ? ` ${r.quantity} ${r.gender} ${r.category} (${r.size})` : `${r.quantity} ${r.gender} ${r.category}`,
+    ` ${r.quantity} ${r.gender} ${r.category} (${r.size})`,
   );
 
   showRemovedModal.value = true;
