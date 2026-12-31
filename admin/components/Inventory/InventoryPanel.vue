@@ -85,7 +85,7 @@ const props = defineProps<{
   visibleSizes: string[];
 }>();
 const genders = computed(() => props.categoryDetails?.catDetails?.[0]?.genders ?? []);
-watch(genders, ()=>{-
-    console.log(genders.value)
-})
+
+const sizes = computed(() => props.visibleSizes)
+
 </script>

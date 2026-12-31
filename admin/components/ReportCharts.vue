@@ -106,6 +106,7 @@ import {
     LineElement,
     PointElement,
     Tooltip,
+    Ticks,
 } from 'chart.js';
 import { Bar, Line } from 'vue-chartjs';
 import { normalizeGenderSizes } from '../composables/inventorySizes.ts';
@@ -139,7 +140,11 @@ const loadingModes = ref({});
 const barOptions = {
     responsive: true,
     maintainAspectRatio: false,
-    scales: { y: { beginAtZero: true } },
+    scales: { y: { beginAtZero: true,
+        ticks:{
+            precision:0
+        }
+     } },
 };
 const lineOptions = {
     responsive: true,
@@ -184,15 +189,30 @@ const allCategoriesData = computed(() => {
     };
 });
 
-const sizesData = computed(() => {
+const sizeOrder = ref([])
+
+watch(sizeCategory, async (nv,ov) =>{
+    const data = await $fetch(`api/sizeOrder/${nv}`)
+    if(data){
+        sizeOrder.value = data;
+        console.log("sizeOrder:",sizeOrder.value);
+    }
+})
+
+const sizesData = computed( () => {
     const row = snapshot.value.find((r) => r.category === sizeCategory.value);
+    const sizes = row.genders[0].info.map((i) =>{
+        return i.size;
+    })
     if (!row) return { labels: [], datasets: [] };
-    const genders = normalizeGenderSizes(row.category, row.genders);
-    const labels = genders[0]?.info.map((i) => i.size) ?? [];
+    const genders = normalizeGenderSizes(row.category, row.genders, sizes);
+    const labels = sizeOrder.value;
+    console.log("labels",labels);
     return {
         labels,
-        datasets: gendersFor(sizeGender.value).filter((name) => name !== 'Unisex').map((name) => {
+        datasets: gendersFor(sizeGender.value).map((name) => {
             const g = genders.find((x) => x.name === name);
+            console.log(labels.map((size) => g?.info.find((i) => i.size === size)?.quantity ?? 0))
             return {
                 label: name,
                 backgroundColor: GENDER_COLORS[name],
@@ -280,7 +300,7 @@ async function loadSnapshot() {
     error.value = '';
     try {
         const data = await fetchReport(startOfDay(new Date()));
-        console.log(data)
+        console.log("Data:",data)
         snapshot.value = Array.isArray(data) ? data : [];
         sizeCategory.value = sizedCategories.value[0] ?? '';
         lineCategory.value = allCategories.value[0] ?? '';

@@ -164,36 +164,10 @@ model Location {
   @@map("location") // Table name in the database
 }
 
-model Category {
-  id              Int              @id @default(autoincrement())
-  catName         String           @unique
-  sizeType        String
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  categoryGenders CategoryGender[]
-
-  @@map("category")
-}
-
-model Gender {
-  id              Int              @id @default(autoincrement())
-  gender_name     String           @unique
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  categoryGenders CategoryGender[]
-
-  @@map("gender")
-}
-
-model CategoryGender {
-  catid     Int
-  genderid  Int
-  createdAt DateTime @default(now())
-  category  Category @relation(fields: [catid], references: [id], onDelete: Cascade)
-  gender    Gender   @relation(fields: [genderid], references: [id], onDelete: Cascade)
-
-  @@id([catid, genderid])
-  @@map("category_gender")
+//holds the size order for each category, ex) catName:shirts, order:"XS,S,M,L,XL,2XL,3XL,4XL+"
+model SizeOrder{
+  catName String @id @unique
+  order   String
 }
 
 //current inventory

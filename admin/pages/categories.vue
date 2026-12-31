@@ -19,14 +19,29 @@
             <div 
               class="grid grid-rows-8 grid-flow-col auto-cols-[100px] gap-1 overflow-x-auto"
             >
-              <div v-for="(_,idx) in sizeEntries" :key="idx" class="bg-gray-200 rounded-md flex px-1">
+              <div v-for="(_,idx) in sizeEntries" :key="idx" class="bg-gray-200 rounded-md flex px-1 relative group">
+                <button
+                  type="button"
+                  class="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 z-10
+                        h-4 w-4 rounded-full bg-indigo-500 text-white text-[0.7rem] leading-none
+                        flex items-center justify-center shadow
+                        opacity-0 group-hover:opacity-100 focus:opacity-100
+                        [@media(hover:none)]:opacity-100
+                        transition-opacity"
+                  title="Insert size here"
+                  aria-label="Insert size before this one"
+                  @click="addNewSize(false, idx)"
+                >
+                  +
+                </button>
+                
                 <input 
                   class=" text-center w-full"
                   v-model="sizeEntries[idx]"
                 />
                 <button type="button" @click="removeSize(idx)"> x </button>
               </div>
-              <button type=button class="bg-gray-200 rounded-md text-center w-full" @click="addNewSize">
+              <button type=button class="bg-gray-200 rounded-md text-center w-full" @click="addNewSize(false)">
                 +
               </button>
             </div>
@@ -99,30 +114,54 @@
       </div>
     </div>
   </div>
-
+  <div v-if="SuccessPopup">
+    <Popup
+      :category="popupCat"
+      :update="popupType"
+      :close="closePopup"
+    />
+  </div>
   <div v-if="categoryToUpdate"class="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" role="alertdialog" aria-modal="true" aria-labelledby="update-category-title">
     <div class="bg-white rounded-lg shadow-lg p-6 max-w-sm w-full">
       <h2 id="update-category-title" class="font-bold text-lg">Update {{ categoryToUpdate.id }}</h2>
+
       <!-- modal for updating category  -->
       <section class="bg-white border border-gray-200 rounded-lg shadow-sm p-5">
-        <h1 class="text-2xl font-bold text-indigo-600 mb-4">Create Category</h1>
-        <p v-if="error" class="text-red-600 text-sm mb-3" role="alert">{{ error }}</p>
-        <p v-if="createSuccess" class="text-green-700 text-sm mb-3" role="status">Category created successfully.</p>
+        <h1 class="text-2xl font-bold text-indigo-600 mb-4">Update Category</h1>
+        <p v-if="updateError" class="text-red-600 text-sm mb-3" role="alert">{{ updateError }}</p>
+        <p v-if="updateSuccess" class="text-green-700 text-sm mb-3" role="status">Category updated successfully.</p>
         <form @submit.prevent="handleCreate" class="flex flex-col gap-3 max-w-md">
-          <input v-model="updatingName" type="text" placeholder="Category name" aria-label="Category name" class="field" :disabled="creating" />
+          <h1 type="text" placeholder="Category name" aria-label="Category name" class="field" :disabled="creating">
+            {{ updatingName }}
+          </h1>
           <div>
             <h1> List of included sizes:</h1>
             <div 
               class="grid grid-rows-8 grid-flow-col auto-cols-[100px] gap-1 overflow-x-auto"
             >
-              <div v-for="(_,idx) in updatingSizes" :key="idx" class="bg-gray-200 rounded-md flex px-1">
+              <div v-for="(_,idx) in updatingSizes" :key="idx" class="relative group bg-gray-200 rounded-md flex px-1">         
+                 <button
+                    type="button"
+                    class="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 z-10
+                          h-4 w-4 rounded-full bg-indigo-500 text-white text-[0.7rem] leading-none
+                          flex items-center justify-center shadow
+                          opacity-0 group-hover:opacity-100 focus:opacity-100
+                          [@media(hover:none)]:opacity-100
+                          transition-opacity"
+                    title="Insert size here"
+                    aria-label="Insert size before this one"
+                    @click="addNewSize(true, idx)"
+                  >
+                    +
+                  </button>
+                
                 <input 
                   class=" text-center w-full"
                   v-model="updatingSizes[idx]"
                 />
-                <button type="button" @click="removeSize(idx)"> x </button>
+                <button type="button" @click="removeSize(idx,true)"> x </button>
               </div>
-              <button type=button class="bg-gray-200 rounded-md text-center w-full" @click="addNewSize">
+              <button type=button class="bg-gray-200 rounded-md text-center w-full" @click="addNewSize(true)">
                 +
               </button>
             </div>
@@ -145,7 +184,7 @@
       <div class="flex justify-center mt-3 gap-3">
         <button type="button" @click="categoryToUpdate = null; deleteError = ''" :disabled="deleting" class="px-4 py-2 rounded-md border border-gray-300">Cancel</button>
         <button type="button" @click="updateCategory" :disabled="deleting" class="px-4 py-2 rounded-md bg-blue-600 text-white font-semibold disabled:opacity-50">
-          {{ deleting ? "Updating..." : "Update" }}
+          {{ updating ? "Updating..." : "Update" }}
         </button>
       </div>
     </div>
@@ -156,6 +195,7 @@
 import { onMounted, ref } from "vue";
 import { useAuthenticatedFetch } from "~/composables/useAuthenticatedFetch";
 import { formatApiError } from "~/utils/format-api-error";
+import Popup from "../components/popup.vue";
 
 type DisplayCategory = string & { genders: string[]; sizes:string[] };
 type CreatedCategory = string & { genders: string[]; sizes:string[] };
@@ -195,6 +235,18 @@ const updating = ref(false);
 const updatingName = ref("");
 const updatingSizes = ref<string[]>([])
 const updatingGenders= ref<string[]>([])
+const updateError = ref("");
+const updateSuccess = ref(false);
+const SuccessPopup = ref(false);
+const popupType = ref(false);
+const popupCat = ref("")
+
+function closePopup(){
+  popupCat.value="";
+  popupType.value=false;
+  SuccessPopup.value=false; 
+}
+
 async function loadCategories() {
   loadingCategories.value = true;
   listError.value = "";
@@ -207,6 +259,14 @@ async function loadCategories() {
   } finally {
     loadingCategories.value = false;
   }
+}
+
+function resetStatuses(){
+  error.value = ""
+  createSuccess.value = false
+  deleteError.value =""
+  updateError.value = ""
+  updateSuccess.value = false;
 }
 
 onMounted(() => {
@@ -223,15 +283,19 @@ watch(sizeType, (newVal:string) =>{
 
 async function handleCreate() {
   if (creating.value || loadingCategories.value || listError.value || loadingGenders.value || genderError.value) return;
-  error.value = "";
+  resetStatuses()
   createSuccess.value = false;
-  console.log(selectedGenders.value)
+
   if (!catName.value.trim() || !sizeType.value || selectedGenders.value.length === 0) {
     error.value = "Name, size type, and at least one gender are required.";
     return;
   }
   if (categories.value.some((c) => c.id.toLowerCase() === catName.value.trim().toLowerCase())) {
     error.value = "That category already exists.";
+    return;
+  }
+  if(duplicateSizes(false)){
+    error.value = "Sizes cannot have duplicates"
     return;
   }
   creating.value = true;
@@ -244,6 +308,8 @@ async function handleCreate() {
     await loadCategories()
     selectedGenders.value = [];
     createSuccess.value = true;
+    catName.value = ""
+    sizeType.value = ""
   } catch (err) {
     console.error("Error creating category:", err);
     error.value = formatApiError(err, "Could not create category.");
@@ -254,15 +320,22 @@ async function handleCreate() {
 
 async function removeCategory() {
   if (!categoryToDelete.value || deleting.value) return;
+  resetStatuses()
   const id = categoryToDelete.value.id;
   deleting.value = true;
   deleteError.value = "";
-  console.log("delete id:", id)
   try {
-    await apiFetch(`/api/categories/${id}`, { method: "DELETE" });
-    categories.value = categories.value.filter((c) => c.id !== id);
+    await apiFetch(`/api/categories/${id}`, { 
+      method: "DELETE", 
+      credentials: "include",
+    });
+    await loadCategories()
+    popupCat.value = id;
+    popupType.value = false;
+    SuccessPopup.value = true;
     categoryToDelete.value = null;
   } catch (err) {
+    SuccessPopup.value = false;
     console.error("Error deleting category:", err);
     deleteError.value = formatApiError(err, "Could not delete category.");
   } finally {
@@ -270,22 +343,76 @@ async function removeCategory() {
   }
 }
 
-function addNewSize(){
-  sizeType.value = "Custom"
-  sizeEntries.value.push("");
+function addNewSize(updating:boolean = false, index?: number){;
+  if(!updating){
+    sizeType.value = "Custom";
+    sizeEntries.value.splice(index ?? sizeEntries.value, 0, "");
+  }else{
+    updatingSizes.value.splice(index ?? sizeEntries.value, 0, "");
+  }
 }
 
-function removeSize(idx:number){
-  sizeType.value = "Custom"
-  sizeEntries.value.splice(idx,1);
+function removeSize(idx:number, update:boolean = false){
+  if(!update){
+    sizeType.value = "Custom"
+    sizeEntries.value.splice(idx,1)
+  }else{
+    updatingSizes.value.splice(idx,1);
+  }   
 }
 
 function prepUpdateCategory(cat:DisplayCategory){
+  resetStatuses()
   updatingName.value = cat.id;
-  console.log(cat.sizes)
   updatingGenders.value = cat.genders;
   updatingSizes.value = cat.sizes;
   categoryToUpdate.value = cat
+}
+
+function duplicateSizes(updating:boolean){
+  if(!updating) {
+    const sizeSet = new Set(sizeEntries.value)
+    return sizeSet.size != sizeEntries.value.length
+  }else{
+    const sizeSet = new Set(updatingSizes.value)
+    return sizeSet.size != updatingSizes.value.length
+  }
+}
+
+async function updateCategory(){
+  if (!categoryToUpdate.value || updating.value) return; 
+  resetStatuses()
+  if(duplicateSizes(true) ){
+     error.value = "Sizes cannot have duplicates"
+    return;
+  }
+  if(updatingGenders.value.length === 0){
+    error.value = "Must have at least one gender selected"
+  }
+  updating.value = true;
+  const id = updatingName.value;
+  try {
+    await apiFetch(`/api/categories/${id}`, { 
+      method: "PATCH", 
+      credentials: "include",
+      body:{
+        sizes:updatingSizes.value,
+        genders:updatingGenders.value
+      }
+    });
+    await loadCategories();
+    updateSuccess.value = true
+    popupCat.value = categoryToUpdate.value.id
+    popupType.value = true;
+    SuccessPopup.value = true;
+    categoryToUpdate.value = null;
+  } catch (err) {
+    SuccessPopup.value = false;
+    console.error("Error updating category:", err);
+    updateError.value = formatApiError(err, "Could not update category.");
+  } finally {
+    updating.value = false;
+  }
 }
 
 </script>

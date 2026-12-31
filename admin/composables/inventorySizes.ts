@@ -83,6 +83,7 @@ export function getDefaultSizesForCategory(category: string): string[] {
 export function normalizeGenderSizes(
   category: string,
   genders: CategoryGender[] = [],
+  sizes: string[] = []
 ): CategoryGender[] {
   const defaultSizes = getDefaultSizesForCategory(category);
 
@@ -93,7 +94,7 @@ export function normalizeGenderSizes(
 
     return {
       ...gender,
-      info: defaultSizes.map((size) => ({
+      info: sizes.map((size) => ({
         size,
         quantity: entriesBySize.get(size) ?? 0,
       })),

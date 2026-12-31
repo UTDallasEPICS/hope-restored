@@ -1,9 +1,6 @@
 import { defineEventHandler, getQuery } from 'h3';
 import prisma from '../../../lib/prisma';
-import { group } from 'node:console';
-import { object, size } from 'better-auth';
-
-const OTHER_ITEMS = 'Other Items';
+import { getSizeOrder } from '~/server/utils/getSizeOrder';
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event);
@@ -36,7 +33,6 @@ export default defineEventHandler(async (event) => {
   genders: Array.from(data.genders)
  }))
 
- //console.log(catList);
 
   const inv = await prisma.inventory.findMany({
     where: {
@@ -47,66 +43,34 @@ export default defineEventHandler(async (event) => {
     ],
  })
   const gd: Record<string, Record<string, Record<string, {quantity:number,additions:number,removals:number}>>> = {}
+  const cell = (category: string, gender: string, size: string): Counts => {
+      gd[category] ??= {};
+      gd[category][gender] ??= {};
+      return (gd[category][gender][size] ??= { quantity: 0, additions: 0, removals: 0 });
+  };
   
-  
-  for (const cat of catList) {
-    gd[cat.id] ??= {};
-    for(const g of cat.genders){
-      gd[cat.id][g] ??= {};
-      for(const s of cat.sizes){
-        gd[cat.id][g][s] = {
-          quantity: 0,
-          additions: 0,
-          removals:0
-        };
-      }
+  for (const [category, data] of Object.entries(categoryRecords)) {
+    for (const g of data.genders) {
+        for (const s of data.sizes){
+            cell(category, g, s);
+        } 
     }
- }
+  }
   
 for(const item of inv){
-
-  gd[item.category][item.gender][item.size] = {
-    additions:item.additions,
-    quantity:item.quantity,
-    removals:item.removals
-  }
+  const c =cell(item.category,String(item.gender),String(item.size))
+    c.additions=item.additions,
+    c.quantity=item.quantity,
+    c.removals=item.removals
 }
 
-//get order of sizes from the orderTable
-
-const sizeOrder:Record<string, Record<string, number>> = {}
-//theoretical return from the table
-sizeOrder['Shirts'] = {}
-sizeOrder['Shirts']["XS"] = 0
-sizeOrder['Shirts']["S"] = 1
-sizeOrder['Shirts']["M"] = 2
-sizeOrder['Shirts']["L"] = 3
-sizeOrder['Shirts']["XL"] = 4
-sizeOrder['Shirts']["2XL"] = 5
-sizeOrder['Shirts']["3XL"] = 6
-sizeOrder['Shirts']["4XL+"] = 7
-
-const simpleCategories =['Blankets','Hygiene Packs','Snack Packs'];
-const letterSizedCategories=['Shirts','Pants','Jackets','Underwear', 'Dresses'];
-const numberSizedCategories=['Shoes'] //add pants
-
-// Defining  the correct size order for clothing (XS→4XL+) and shoes (numeric),
-// Tables for Inventory, Checkout, Category Details to show sizes correctly.
-//get order of category sizes
-
 function sizeSortKey(category: string, size: string): number {
-  if (sizeOrder[category] && sizeOrder[category][size]) {
-    const i = sizeOrder[category][size];
+  if (sizeOrder[size]) {
+    const i = sizeOrder[size];
     return i === -1 ? Number.MAX_SAFE_INTEGER : i;
   }
   return 0;
 }
-
-// const catList = Object.entries(categoryRecords).map(([id,data]) => ({
-//   id,
-//   sizes: Array.from(data.sizes),
-//   genders: Array.from(data.genders)
-//  }))
 
 type Counts = { quantity: number; additions: number; removals: number };
 type SizeInfo = Counts & { size: string };
@@ -135,12 +99,15 @@ const groupedData:CategoryGroup[] = Object.entries(gd).map(
   ) 
   return {category,...totals, genders:groupedGenders};
 })
-console.log("Grouped Data:",groupedData);
+
 
 // Sorting each gender's size list before returning the data, using sizeSortKey().
 // Ensuring clothing sizes go smallest → largest and shoe sizes go in numeric order
-
+let sizeRecord:Record<string, string[]> = {}
+let sizeOrder:Record<string,number> = {};
 for (const cat of groupedData) {
+  sizeRecord = await getSizeOrder(cat.category)
+  sizeRecord[cat.category]?.map((s:string,idx) =>sizeOrder[s] = idx)
   for (const gender of cat.genders) {
     gender.info.sort(
       (a, b) => sizeSortKey(cat.category, a.size) - sizeSortKey(cat.category, b.size)
@@ -153,6 +120,5 @@ let orderedData:CategoryGroup[] = []
 for(const cat of groupedData){
   orderedData.push(cat)
 }
-console.log("OrderedData:",orderedData[0])
   return orderedData
 });

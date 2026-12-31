@@ -72,7 +72,6 @@ const sizes = ref<string[]>([]);
 async function loadCategories() {
   try {
     categoryRecords.value = await apiFetch<CategoryRecord[]>("/api/categories");
-    console.log("Categories:", categoryRecords.value)
   } catch (err) {
     console.error("Error loading categories:", err);
     categoryRecords.value = [];

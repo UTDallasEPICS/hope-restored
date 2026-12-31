@@ -41,6 +41,13 @@ export default defineEventHandler(async (event) => {
         })
       }
     }
+    const sizeOrder = sizeType.join(',');
+    await prisma.sizeOrder.create({
+      data:{
+        catName:catName,
+        order:sizeOrder
+      }
+    })
     setResponseStatus(event, 201);
     return {
       // id: category.id,

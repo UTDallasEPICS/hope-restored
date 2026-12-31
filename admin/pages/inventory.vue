@@ -256,7 +256,7 @@ async function fetchCategoryDetails(category: string) {
     const fallbackGenders =
        (visibleGenders.value || []).map((gender) => ({
             name: gender,
-            info: getDefaultSizesForCategory(category).map((size) => ({
+            info: visibleSizes.value.map((size) => ({
               size,
               quantity: 0,
             })),
@@ -265,15 +265,13 @@ async function fetchCategoryDetails(category: string) {
       data.length > 0
         ? data.map((entry) => ({
             ...entry,
-            genders: normalizeGenderSizes(category, entry.genders ?? []),
+            genders: normalizeGenderSizes(category, entry.genders ?? [], visibleSizes.value),
           }))
         : [{ category, quantity: 0, genders: fallbackGenders }];
 
     categoryDetails.value = {
       catDetails: normalizedData,
     };
-    console.log("After fetch:",visibleGenders.value)
-    console.log(normalizedData)
   } catch (err) {
     console.error("Error fetching category details:", err);
     categoryDetails.value = { catDetails: [] };
@@ -304,7 +302,6 @@ async function confirmPendingAdditions() {
 
   try {
     for (const body of pendingAdditionPayloads.value) {
-      console.log(body);
       await apiFetch("/api/inventory", {
         method: "POST",
         credentials: "include",

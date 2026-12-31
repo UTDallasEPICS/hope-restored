@@ -19,6 +19,9 @@ export default defineEventHandler(async (event) => {
     throw createError({statusCode: 400, message: "Category still has inventory, Remove before deleting"})
   }
   const result = await prisma.inventory.deleteMany({ where: { category:id } });
+  await prisma.sizeOrder.delete({
+    where:{catName:id}
+  })
   if (result.count === 0) {
     throw createError({ statusCode: 404, message: "Category not found." });
   }

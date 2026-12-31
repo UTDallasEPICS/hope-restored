@@ -48,7 +48,6 @@ async function run() {
             removals:0
         }
     })
-    console.log('Daily snapshot complete.');
     } catch (err) {
         console.error('Snapshot error:', err);
         //process.exitCode = 2;

@@ -167,20 +167,8 @@ const { data: item, error } = await useAsyncData(
 );
 if (error.value && error.value.statusCode !== 404) throw createError(error.value);
 
-const codeList = ref([]);
-const categories=ref(["Shirts", "Pants", "Jackets", "Dresses"]);
-const apparelSizes=ref(["XS", "S", "M", "L", "XL", "2XL","3XL", "4XL+"]);
-const genders=ref(["Male", "Female", "Child"]);
-
-for(const c of categories.value){
-  for(const a of apparelSizes.value){
-    for(const g of genders.value){
-      codeList.value.push(c+a+g);
-    }
-  }
-}
 const validCode = computed(() => {
-  return codeList.value.includes(baseCode.value);
+  return item.value.category !== null;
 })
 
 

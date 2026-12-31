@@ -207,11 +207,8 @@
                                         <td class="master-value">{{ row.additions }}</td>
                                         <td class="master-value">{{ row.removals }}</td>
                                         <td v-if="!showFullReport">
-                                            <button v-if="!simpleCategores.includes(row.category)" @click="getDetails(row.category,row.genders)" class="bg-blue-700 rounded-md p-2 text-white">
+                                            <button @click="getDetails(row.category,row.genders)" class="bg-blue-700 rounded-md p-2 text-white">
                                                 View Sizes
-                                            </button>
-                                            <button v-if="row.category === 'Other Items'" @click="getDetails(row.category,row.genders)" class="bg-blue-700 rounded-md p-2 text-white">
-                                                View Items
                                             </button>
                                         </td>
                                     </tr>
@@ -275,11 +272,8 @@
                         <td class="master-value">{{ row.additions }}</td>
                         <td class="master-value">{{ row.removals }}</td>
                         <td v-if="!showFullInv">
-                            <button v-if="!simpleCategores.includes(row.category)" @click="getDetails(row.category,row.genders)" class="bg-blue-700 rounded-md p-2 text-white">
+                            <button @click="getDetails(row.category,row.genders)" class="bg-blue-700 rounded-md p-2 text-white">
                                 View Sizes
-                            </button>
-                            <button v-if="row.category === 'Other Items'" @click="getDetails(row.category,row.genders)" class="bg-blue-700 rounded-md p-2 text-white">
-                                View Items
                             </button>
                         </td>
                     </tr>
@@ -315,6 +309,7 @@
                 :genders="detailRow"
                 :close-function="closeDetails"
                 :category="detailCategory"
+                :visibleSizes="reportDetailSizes"
             />
         </div>
     </div>
@@ -341,6 +336,9 @@ function getTodayInCentralTime() {
     centralDate.setHours(0, 0, 0, 0);
     return centralDate;
 }
+
+const ymd = (d) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const fullReport = ref([]);
 const pageLoading = ref(true);
@@ -374,7 +372,6 @@ const displayYear = ref(today.getFullYear());
 const showDetails = ref(false);
 const detailRow = ref();
 const detailCategory = ref();
-const simpleCategores = ['Blankets', 'Snack Packs', 'Hygiene Packs', 'Other Items'];
 
 const firstInventoryDate = ref(null);
 
@@ -419,6 +416,7 @@ const visibleDays = computed(() => {
 onMounted(async () => {
     pageLoading.value = true;
     pageLoadError.value = '';
+    await loadCategories()
     try {
         const [inventory, firstDate] = await Promise.all([
             apiFetch('/api/inventory'),
@@ -668,8 +666,8 @@ async function saveMonthly() {
         const month = selectedDate.value.month + 1;
         const startDate = new Date(year,month-1,1);
         const endDate = new Date(year,month,0);
-        const data = await $fetch(`/api/reports?startDate=${startDate}&endDate=${endDate}`);
-        selectedReportRows.value = Array.isArray(data) ? normalizeAllCategories(data) : mapApiResponseToRows(data);
+        const data = await $fetch(`/api/reports`,{query:{startDate:ymd(startDate), endDate:ymd(endDate)}});
+        selectedReportRows.value = Array.isArray(data) ? await normalizeAllCategories(data) : mapApiResponseToRows(data);
         selectedReportTitle.value = `${monthNames[selectedDate.value.month]} ${selectedDate.value.year}`;
         viewingSelectedReport.value = true;
         ChooseMonthlyReport.value = false;
@@ -691,9 +689,9 @@ async function saveWeekly() {
     try {
         const start = formatLocalDate(selectedDate.value.weekStart);
         const end = formatLocalDate(selectedDate.value.weekEnd);
-        const data = await apiFetch(`/api/reports?startDate=${selectedDate.value.weekStart}&endDate=${selectedDate.value.weekEnd}`);
-        console.log(data);
-        selectedReportRows.value = Array.isArray(data) ? normalizeAllCategories(data) : mapApiResponseToRows(data);
+        const data = await apiFetch(`/api/reports`,{query:{startDate:ymd(selectedDate.value.weekStart), endDate:ymd(selectedDate.value.weekEnd)}});
+        console.log("save weekly:", data);
+        selectedReportRows.value = Array.isArray(data) ? await normalizeAllCategories(data) : mapApiResponseToRows(data);
 
         const startDisplay = `${monthNames[selectedDate.value.weekStart.getMonth()]} ${selectedDate.value.weekStart.getDate()}`;
         const endDisplay = `${monthNames[selectedDate.value.weekEnd.getMonth()]} ${selectedDate.value.weekEnd.getDate()}`;
@@ -717,13 +715,15 @@ async function saveDaily() {
 
     try {
         const date = formatLocalDate(selectedDate.value);
-        const data = await $fetch(`/api/reports?startDate=${selectedDate.value}&endDate=${selectedDate.value}`);
-        selectedReportRows.value = Array.isArray(data) ? normalizeAllCategories(data) : mapApiResponseToRows(data);
+        console.log(selectedDate.value)
+        
+        const data = await $fetch(`/api/reports`,{query:{startDate:ymd(selectedDate.value), endDate:ymd(selectedDate.value)}});
+        selectedReportRows.value = Array.isArray(data) ? await normalizeAllCategories(data) : mapApiResponseToRows(data);
         selectedReportTitle.value = `${monthNames[selectedDate.value.getMonth()]} ${selectedDate.value.getDate()} ${selectedDate.value.getFullYear()}`;
         viewingSelectedReport.value = true;
         ChooseDailyReport.value = false;
         selectedDate.value = null;
-        console.log(selectedReportRows.value);
+        console.log("Save daily:",selectedReportRows.value);
     } catch (err) {
         selectedError.value = err?.message || String(err);
     } finally {
@@ -759,19 +759,43 @@ function mergeSizes(existing = [], normalized = []) {
     console.log('[reports] mergeSizes', { existing, normalized, result: mergedRows });
     return mergedRows;
 }
+
+const categoryRecords = ref([]);
+const categories = computed(() => categoryRecords.value.map((c) => c.id));
+
+async function loadCategories() {
+  try {
+    categoryRecords.value = await apiFetch("/api/categories");
+  } catch (err) {
+    console.error("Error loading categories:", err);
+    categoryRecords.value = [];
+  }
+}
+
+function loadGendersForCategory(catName) {
+  const record = categoryRecords.value.find((c) => c.id === catName);
+  if (!record) return [];
+  return record.genders.map((g) => g);
+}
+
+function loadSizesForCategory(catName){
+  const record = categoryRecords.value.find((c) => c.id === catName);
+  if(!record) return [];
+  return record.sizes.map((s) => s);
+}
+
 // Returns new array of category rows with complete gender/size data 
-function normalizeAllCategories(inventory = []) {
+async function normalizeAllCategories(inventory = []) {
     console.log('[reports] normalizeAllCategories input', inventory);
     const normalizedInventory = inventory.map((row) => {
         const existingGenders = Array.isArray(row.genders) ? row.genders : [];
-        const visibleGenders = row.category === 'Dresses'
-            ? ['Female']
-            : ['Male', 'Female', 'Child'];
-        const fallbackGenders = row.category === 'Other Items'
-            ? []
-            : visibleGenders.map((name) => ({
+
+        const visibleGenders =  loadGendersForCategory(row.category)
+        const visibleSizes = loadSizesForCategory(row.category)
+        const fallbackGenders = 
+                 visibleGenders.map((name) => ({
                 name,
-                info: getDefaultSizesForCategory(row.category).map((size) => ({
+                info: visibleSizes.map((size) => ({
                     size,
                     quantity: 0,
                     additions: 0,
@@ -781,7 +805,7 @@ function normalizeAllCategories(inventory = []) {
         const normalizedData = existingGenders.length > 0
             ? [{
                 ...row,
-                genders: normalizeGenderSizes(row.category, existingGenders),
+                genders: normalizeGenderSizes(row.category, existingGenders, visibleSizes),
             }]
             : [{
                 ...row,
@@ -789,16 +813,6 @@ function normalizeAllCategories(inventory = []) {
                 genders: fallbackGenders,
             }];
         const normalizedGenders = normalizedData[0].genders;
-
-        if (row.category === 'Other Items') {
-            return {
-                ...normalizedData[0],
-                genders: normalizedGenders.map((gender) => ({
-                    ...gender,
-                    info: mergeSizes(gender.info ?? [], gender.info ?? []),
-                })),
-            };
-        }
 
         const normalizedByName = new Map(normalizedGenders.map((gender) => [gender.name, gender]));
         const existingByName = new Map(existingGenders.map((gender) => [gender.name, gender]));
@@ -821,9 +835,13 @@ function normalizeAllCategories(inventory = []) {
     console.log('[reports] normalizeAllCategories result', normalizedInventory);
     return normalizedInventory;
 }
-
-function getDetails(category, row){
-    detailRow.value = normalizeAllCategories([{ category, genders: row ?? [] }])[0].genders;
+const reportDetailSizes=ref("")
+async function getDetails(category, row){
+    const visibleSizes = loadSizesForCategory(category)
+    detailRow.value = await normalizeAllCategories([{ category, genders: row ?? [], visibleSizes  }]);
+    console.log("This Detail Row:",detailRow.value)
+    detailRow.value = detailRow.value[0].genders
+    reportDetailSizes.value = visibleSizes;
     detailCategory.value = category;
     showDetails.value = true;
 }
@@ -862,9 +880,6 @@ function infoRowsWithQuantity(gender) {
 }
 
 function hasMasterBreakdown(row) {
-    if (simpleCategores.includes(row.category)) {
-        return false;
-    }
     return gendersWithQuantity(row.genders).length > 0;
 }
 </script>

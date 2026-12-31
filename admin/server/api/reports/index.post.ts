@@ -55,7 +55,6 @@ export default defineEventHandler(async () =>{
                 }
                 })
             } else {
-                console.log("making new record");
                 await prisma.inventoryRecords.create({
                 data: {
                     code: row.code,
