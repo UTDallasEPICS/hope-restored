@@ -41,7 +41,7 @@
                 />
                 <button type="button" @click="removeSize(idx)"> x </button>
               </div>
-              <button type=button class="bg-gray-200 rounded-md text-center w-full" @click="addNewSize(false)">
+              <button type=button class="bg-gray-200 rounded-md text-center w-full" @click="addNewSize(false,sizeEntries.length)">
                 +
               </button>
             </div>
@@ -161,7 +161,7 @@
                 />
                 <button type="button" @click="removeSize(idx,true)"> x </button>
               </div>
-              <button type=button class="bg-gray-200 rounded-md text-center w-full" @click="addNewSize(true)">
+              <button type=button class="bg-gray-200 rounded-md text-center w-full" @click="addNewSize(true,updatingSizes.length)">
                 +
               </button>
             </div>
@@ -371,9 +371,11 @@ function prepUpdateCategory(cat:DisplayCategory){
 
 function duplicateSizes(updating:boolean){
   if(!updating) {
+    sizeEntries.value = sizeEntries.value.filter((i:string) => i.trim().length > 0)
     const sizeSet = new Set(sizeEntries.value)
     return sizeSet.size != sizeEntries.value.length
   }else{
+    updatingSizes.value = updatingSizes.value.filter((i:string) => i.trim().length > 0)
     const sizeSet = new Set(updatingSizes.value)
     return sizeSet.size != updatingSizes.value.length
   }
